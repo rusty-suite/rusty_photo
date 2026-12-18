@@ -1,0 +1,60 @@
+[package]
+name = "rusty_photo"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+description = "Rusty Suite image editor: layers, drawing, filters, background removal, image forensics"
+repository = "https://github.com/rusty-suite/rusty_photo"
+
+[[bin]]
+name = "rusty_photo"
+path = "src/main.rs"
+
+[dependencies]
+eframe = { version = "0.31", features = ["default"] }
+egui = "0.31"
+# Charte Rusty Suite : thème, composants, logo, langues, mise à jour ; OCR et analyse des
+# injections de prompt partagés avec rusty_pdf.
+rusty_ui = { path = "../rusty_kit/crates/rusty_ui" }
+rusty_core = { path = "../rusty_kit/crates/rusty_core" }
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.8"
+rfd = "0.15"
+sha2 = "0.10"
+# Images : tous les formats pris en charge en pur Rust (lecture et écriture).
+image = "0.25"
+# Dessin vectoriel (formes, chemins, texte) et rendu anticrénelé des calques.
+tiny-skia = "0.11"
+# Import SVG (rendu en calque).
+resvg = { version = "0.44", default-features = false, features = ["text", "raster-images"] }
+# Texte des calques de texte (police intégrée du kit).
+ab_glyph = "0.2"
+# Analyse : spectre de fréquences, métadonnées EXIF, codes QR.
+rustfft = "6"
+kamadak-exif = "0.6"
+rqrr = "0.9"
+# Projet (.rphoto) : archive avec un PNG par calque et la description du document.
+zip = { version = "2", default-features = false, features = ["deflate"] }
+# Détourage automatique : modèle U²-Net (ONNX) exécuté localement en pur Rust.
+tract-onnx = "0.21"
+ureq = "2"
+
+[build-dependencies]
+winresource = "0.1"
+image = { version = "0.25", default-features = false, features = ["png"] }
+ico = "0.3"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+codegen-units = 1
+
+# Les dépendances de calcul (filtres, modèle de détourage) restent rapides en développement.
+[profile.dev.package."*"]
+opt-level = 2
