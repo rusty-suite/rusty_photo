@@ -3,7 +3,7 @@
 //! pipette. Toutes les coordonnées sont celles du calque ; la sélection éventuelle (masque
 //! de la toile, décalé de la position du calque) limite l'effet.
 
-use image::{GrayImage, Rgba, RgbaImage};
+use image::{GrayImage, RgbaImage};
 
 /// Réglages d'un trait.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -140,12 +140,10 @@ pub fn pick(img: &RgbaImage, x: i32, y: i32) -> Option<[u8; 4]> {
     (x >= 0 && y >= 0 && (x as u32) < img.width() && (y as u32) < img.height()).then(|| img.get_pixel(x as u32, y as u32).0)
 }
 
-/// Pixel transparent (calque neuf).
-pub const CLEAR: Rgba<u8> = Rgba([0, 0, 0, 0]);
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::Rgba;
 
     #[test]
     fn stroke_paints_along_the_line_without_darkening_overlaps() {

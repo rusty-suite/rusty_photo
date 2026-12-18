@@ -93,6 +93,7 @@ impl Export {
     }
 
     /// Format d'après l'extension d'un nom de fichier.
+    #[cfg(test)]
     pub fn from_path(path: &Path) -> Option<Export> {
         let ext = path.extension()?.to_string_lossy().to_lowercase();
         Some(match ext.as_str() {

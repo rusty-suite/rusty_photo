@@ -38,7 +38,7 @@ rqrr = "0.9"
 # Projet (.rphoto) : archive avec un PNG par calque et la description du document.
 zip = { version = "2", default-features = false, features = ["deflate"] }
 # Détourage automatique : modèle U²-Net (ONNX) exécuté localement en pur Rust.
-tract-onnx = "0.21"
+tract-onnx = "0.23"
 ureq = "2"
 
 [build-dependencies]

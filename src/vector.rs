@@ -202,6 +202,7 @@ pub fn pixmap_to_image(pm: &Pixmap) -> RgbaImage {
 }
 
 /// Image RVBA → surface tiny-skia (pour dessiner par-dessus).
+#[cfg(test)]
 pub fn image_to_pixmap(img: &RgbaImage) -> Option<Pixmap> {
     let mut pm = Pixmap::new(img.width(), img.height())?;
     for (p, i) in pm.pixels_mut().iter_mut().zip(img.pixels()) {
