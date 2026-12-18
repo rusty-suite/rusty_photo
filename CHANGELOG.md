@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.1.0] - 2026-12-18
+
 ### Ajouté
 - Première version de Rusty Photo : éditeur d'images à calques (superposés, déplaçables, opacité, modes de fusion), outils de retouche (pinceau, gomme, pot de peinture, dégradé, pipette, sélections rectangle / ellipse / lasso / baguette magique), dessin vectoriel modifiable (rectangles, ellipses, traits, crayon lissé, lignes brisées, texte), filtres avec aperçu, recadrage, rotation, miroir, redimensionnement.
 - Ouverture de tous les formats courants (PNG, JPEG, WebP, GIF, BMP, ICO, TIFF, TGA, QOI, PNM, DDS, HDR, OpenEXR, SVG) ; export en PNG, JPEG, WebP, AVIF, GIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG et projet `.rphoto` (calques gardés).
