@@ -485,4 +485,18 @@ mod tests {
         assert!(w <= 320);
         assert!(v.clip.fps() > 1.0);
     }
+
+    /// Téléchargement réel depuis la copie publiée (≈ 80 Mo, à lancer à la main) :
+    /// empreinte vérifiée, bibliothèques extraites, aucun exécutable.
+    #[test]
+    #[ignore]
+    fn installs_from_the_published_copy() {
+        let dir = std::env::temp_dir().join(format!("rusty_photo_ffmpeg_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        install(&dir, Arc::new(AtomicU64::new(0))).expect("installé");
+        assert!(installed(&dir));
+        let names: Vec<String> = std::fs::read_dir(super::dir(&dir)).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        assert!(names.iter().all(|n| !n.contains("ffmpeg") && !n.contains("ffplay") && !n.contains("ffprobe")), "{names:?}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
