@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-19
+
 ### Ajouté
 - Plusieurs images ouvertes à la fois, chacune dans son onglet avec son historique, sa vue, sa sélection et son enquête. La croix d'un onglet (ou Ctrl+W, ou le clic du milieu) ferme seulement cette image, jamais le programme ; une image modifiée demande d'abord si elle doit être enregistrée. Ctrl+Tab passe à l'image suivante ; plusieurs fichiers peuvent être ouverts en une fois.
 - Outil « Lignes de découpe » (K) : un clic par angle, double-clic, Entrée ou clic sur le premier angle pour fermer ; la forme devient la sélection.
