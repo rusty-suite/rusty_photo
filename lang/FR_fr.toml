@@ -82,6 +82,10 @@ bg_color = "Seconde couleur (remplissage, fin du dégradé)"
 swap_colors = "Échanger les deux couleurs"
 
 [opt]
+color = "Couleur"
+color2 = "Couleur de fin"
+stroke_color = "Couleur du contour"
+fill_color = "Couleur de remplissage"
 poly_lasso_help = "Cliquez pour placer chaque angle de la ligne de découpe. Double-clic, Entrée ou un clic sur le premier angle ferme la forme, qui devient la sélection. Échap annule."
 color_select_help = "Cliquez sur une couleur : tous les pixels de cette couleur dans toute l'image sont sélectionnés, selon la tolérance. Ensuite : supprimer, changer la couleur, remplir, copier ou couper."
 size = "Taille"

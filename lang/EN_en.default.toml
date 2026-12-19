@@ -82,6 +82,10 @@ bg_color = "Second color (fill, end of gradient)"
 swap_colors = "Swap the two colors"
 
 [opt]
+color = "Colour"
+color2 = "End colour"
+stroke_color = "Outline colour"
+fill_color = "Fill colour"
 poly_lasso_help = "Click to place each corner of the cut line. Double-click, Enter or a click on the first corner closes the shape, which becomes the selection. Escape cancels."
 color_select_help = "Click a colour: every pixel of that colour in the whole image is selected, within the tolerance. Then delete it, change it, fill it, copy or cut it."
 size = "Size"

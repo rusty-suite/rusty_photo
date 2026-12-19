@@ -82,6 +82,10 @@ bg_color = "Secondo colore (riempimento, fine sfumatura)"
 swap_colors = "Scambia i due colori"
 
 [opt]
+color = "Colore"
+color2 = "Colore finale"
+stroke_color = "Colore del contorno"
+fill_color = "Colore di riempimento"
 poly_lasso_help = "Clicca per posizionare ogni angolo della linea di taglio. Doppio clic, Invio o un clic sul primo angolo chiude la forma, che diventa la selezione. Esc annulla."
 color_select_help = "Clicca su un colore: tutti i pixel di quel colore nell'intera immagine vengono selezionati, secondo la tolleranza. Poi: eliminare, cambiare colore, riempire, copiare o tagliare."
 size = "Dimensione"

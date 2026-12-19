@@ -82,6 +82,10 @@ bg_color = "Zweite Farbe (Füllung, Verlaufsende)"
 swap_colors = "Beide Farben tauschen"
 
 [opt]
+color = "Farbe"
+color2 = "Endfarbe"
+stroke_color = "Konturfarbe"
+fill_color = "Füllfarbe"
 poly_lasso_help = "Klicken Sie, um jede Ecke der Schnittlinie zu setzen. Doppelklick, Eingabe oder ein Klick auf die erste Ecke schliesst die Form, die zur Auswahl wird. Esc bricht ab."
 color_select_help = "Klicken Sie auf eine Farbe: alle Pixel dieser Farbe im ganzen Bild werden ausgewählt, je nach Toleranz. Danach: löschen, Farbe ändern, füllen, kopieren oder ausschneiden."
 size = "Grösse"
