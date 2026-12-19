@@ -46,11 +46,23 @@ impl Default for Settings {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    /// Éditeur d'images (onglets, calques, outils).
     Editor,
+    VideoEditor,
+    /// Enquête sur l'image affichée.
     Investigation,
+    VideoInvestigation,
+    /// Révélateur : amplification des mouvements et couleurs invisibles.
+    Revealer,
 }
 
-pub const SECTIONS: [(Section, &str, &str); 2] = [(Section::Editor, "nav.editor", ui_kit::icons::phosphor::PAINT_BRUSH), (Section::Investigation, "nav.investigation", ui_kit::icons::phosphor::MAGNIFYING_GLASS)];
+pub const SECTIONS: [(Section, &str, &str); 5] = [
+    (Section::Editor, "nav.editor", ui_kit::icons::phosphor::PAINT_BRUSH),
+    (Section::VideoEditor, "nav.video_editor", ui_kit::icons::phosphor::FILM_STRIP),
+    (Section::Investigation, "nav.investigation", ui_kit::icons::phosphor::MAGNIFYING_GLASS),
+    (Section::VideoInvestigation, "nav.video_investigation", ui_kit::icons::phosphor::FILM_SLATE),
+    (Section::Revealer, "nav.revealer", ui_kit::icons::phosphor::WAVEFORM),
+];
 
 pub struct App {
     pub lang: Lang,
@@ -89,6 +101,8 @@ pub struct App {
     pub dialogs: crate::ui::dialogs::Dialogs,
     pub investigation: crate::ui::investigation::InvestigationState,
     pub matting: crate::ui::matting::MattingState,
+    /// Vidéo ouverte (éditeur vidéo, enquête vidéo, révélateur).
+    pub video: crate::ui::video::VideoState,
     /// Fermeture demandée avec des modifications non enregistrées.
     pub confirm_close: bool,
     allow_close: bool,
@@ -131,6 +145,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            video: Default::default(),
             confirm_close: false,
             allow_close: false,
         };
@@ -180,6 +195,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            video: Default::default(),
             confirm_close: false,
             allow_close: false,
         }
@@ -421,6 +437,17 @@ impl App {
         if files.is_empty() {
             return;
         }
+        // Pages vidéo : le fichier déposé s'ouvre comme vidéo.
+        if matches!(self.section, Section::VideoEditor | Section::VideoInvestigation | Section::Revealer) {
+            crate::ui::video::open(self, &files[0]);
+            return;
+        }
+        // Une vidéo déposée ailleurs s'ouvre aussi dans l'éditeur vidéo.
+        if crate::ui::video::is_video_file(&files[0]) {
+            self.section = Section::VideoEditor;
+            crate::ui::video::open(self, &files[0]);
+            return;
+        }
         // Sans image ouverte : chaque fichier dans son onglet ; sinon ajoutés en calques.
         if self.editor.is_none() {
             for f in &files {
@@ -458,6 +485,7 @@ impl eframe::App for App {
         self.handle_drop(ctx);
         crate::ui::matting::poll(self, ctx);
         crate::ui::investigation::poll(self, ctx);
+        crate::ui::video::poll(self, ctx);
 
         let languages = self.lang.tf("kit.languages_count", &[("count", &rusty_core::lang::STEMS.len().to_string())]);
         let update_version = self.update.as_ref().map(|r| r.version.clone());
@@ -509,10 +537,20 @@ impl eframe::App for App {
             Section::Investigation => {
                 ui_kit::content(ctx, false, |ui| crate::ui::investigation::show(self, ui));
             }
+            Section::VideoEditor => {
+                ui_kit::content(ctx, false, |ui| crate::ui::video_editor::show(self, ui));
+            }
+            Section::VideoInvestigation => {
+                ui_kit::content(ctx, false, |ui| crate::ui::video_investigation::show(self, ui));
+            }
+            Section::Revealer => {
+                ui_kit::content(ctx, false, |ui| crate::ui::revealer::show(self, ui));
+            }
         }
 
         crate::ui::dialogs::show(self, ctx);
         crate::ui::matting::window(self, ctx);
+        crate::ui::video::ffmpeg_window(self, ctx);
         self.kit_windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
