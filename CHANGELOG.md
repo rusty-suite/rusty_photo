@@ -9,6 +9,16 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 ## [Non publié]
 
 ### Ajouté
+- Cinq pages : Éditeur d'images, Éditeur vidéo, Enquête image, Enquête vidéo et Révélateur.
+- Vidéos et images animées : GIF, APNG, WebP animé, suites d'images numérotées, et vidéos MP4, MOV, AVI, MKV, WebM, WMV… lues par les bibliothèques FFmpeg 8.1 (LGPL). FFmpeg est téléchargé une seule fois, à la première vidéo et avec accord, depuis une copie publiée dans les releases de Rusty Photo, empreinte SHA-256 vérifiée ; seules les bibliothèques sont extraites, aucun programme n'est lancé.
+- Éditeur vidéo : lecture, découpe du début et de la fin, vitesse, lecture à l'envers, export en GIF animé ou en suite de PNG, image envoyée vers l'éditeur d'images.
+- Enquête vidéo : courbe du changement entre images, images répétées, coupures ou passages collés, durées anormales, sauts du bruit de la caméra, carte du mouvement, métadonnées du fichier ; une image part vers l'enquête image.
+- Révélateur : amplification des petits mouvements (vibration d'une machine, respiration) et des variations de couleur (pouls) par bande de fréquences, réglages tout prêts, spectre des mouvements cliquable, fréquence dominante, pouls estimé en battements par minute ; résultat comparé à l'original, gardé ou exporté.
+- Enquête image : carte du bruit par zone (zones collées, retouchées ou générées) et motifs répétés détaillés (écart en pixels, angle, force).
+- Couleur précise pour le pinceau, le remplissage, le dégradé, le texte et les formes : valeurs R, V, B, opacité et code #RRGGBB.
+- Explorateur de fichiers : Rusty Photo proposé dans « Ouvrir avec » pour les images et les vidéos, entrée du clic droit, demande pour devenir le programme par défaut ; question posée une fois au premier lancement.
+
+### Ajouté
 - Plusieurs images ouvertes à la fois, chacune dans son onglet avec son historique, sa vue, sa sélection et son enquête. La croix d'un onglet (ou Ctrl+W, ou le clic du milieu) ferme seulement cette image, jamais le programme ; une image modifiée demande d'abord si elle doit être enregistrée. Ctrl+Tab passe à l'image suivante ; plusieurs fichiers peuvent être ouverts en une fois.
 - Outil « Lignes de découpe » (K) : un clic par angle, double-clic, Entrée ou clic sur le premier angle pour fermer ; la forme devient la sélection.
 - Outil « Sélection de couleur » (J) : tous les pixels de la couleur cliquée, dans toute l'image, selon la tolérance.
