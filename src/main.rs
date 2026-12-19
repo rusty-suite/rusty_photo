@@ -26,6 +26,7 @@ mod tabs;
 mod text;
 mod ui;
 mod vector;
+mod video;
 
 use rusty_core::{instance, journal, settings, update};
 
