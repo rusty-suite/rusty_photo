@@ -8,8 +8,6 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
-## [0.3.0] - 2026-12-19
-
 ### Ajouté
 - Cinq pages : Éditeur d'images, Éditeur vidéo, Enquête image, Enquête vidéo et Révélateur.
 - Vidéos et images animées : GIF, APNG, WebP animé, suites d'images numérotées, et vidéos MP4, MOV, AVI, MKV, WebM, WMV… lues par les bibliothèques FFmpeg 8.1 (LGPL). FFmpeg est téléchargé une seule fois, à la première vidéo et avec accord, depuis une copie publiée dans les releases de Rusty Photo, empreinte SHA-256 vérifiée ; seules les bibliothèques sont extraites, aucun programme n'est lancé.
@@ -19,6 +17,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 - Enquête image : carte du bruit par zone (zones collées, retouchées ou générées) et motifs répétés détaillés (écart en pixels, angle, force).
 - Couleur précise pour le pinceau, le remplissage, le dégradé, le texte et les formes : valeurs R, V, B, opacité et code #RRGGBB.
 - Explorateur de fichiers : Rusty Photo proposé dans « Ouvrir avec » pour les images et les vidéos, entrée du clic droit, demande pour devenir le programme par défaut ; question posée une fois au premier lancement.
+
+## [0.3.0] - 2026-12-19
 
 ### Ajouté
 - Plusieurs images ouvertes à la fois, chacune dans son onglet avec son historique, sa vue, sa sélection et son enquête. La croix d'un onglet (ou Ctrl+W, ou le clic du milieu) ferme seulement cette image, jamais le programme ; une image modifiée demande d'abord si elle doit être enregistrée. Ctrl+Tab passe à l'image suivante ; plusieurs fichiers peuvent être ouverts en une fois.
