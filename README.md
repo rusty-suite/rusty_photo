@@ -1,0 +1,77 @@
+# Rusty Photo
+
+Éditeur d'images de la **Rusty Suite** : retouche, calques superposés et déplaçables,
+dessin vectoriel, filtres, détourage automatique par IA locale, et **investigation**
+d'images (métadonnées, indices de génération par IA, points jaunes d'imprimante, motifs,
+injections de prompt).
+
+## Fonctionnalités
+
+- **Formats** : ouverture de PNG, JPEG, WebP, GIF, BMP, ICO, TIFF, TGA, QOI, PNM, DDS, HDR,
+  OpenEXR, Farbfeld et SVG (format reconnu d'après le contenu). Export en PNG, JPEG
+  (qualité réglable), WebP, AVIF, GIF, BMP, TIFF, ICO, TGA, QOI, PNM, SVG (formes et textes
+  restent vectoriels) et projet `.rphoto` qui garde tous les calques.
+- **Calques** : images superposées et déplacées librement, opacité, modes de fusion
+  (produit, superposition claire, incrustation, obscurcir, éclaircir, différence),
+  ordre, duplication, fusion, aplatissement. Ajout d'images en calques (bouton ou dépôt de
+  fichiers sur la fenêtre).
+- **Retouche** : pinceau (taille, dureté, opacité), gomme, pot de peinture, dégradé,
+  pipette ; sélections rectangle, ellipse, lasso et baguette magique (ajouter, retirer,
+  croiser, inverser, bords adoucis) ; recadrage, rotation, miroir, redimensionnement.
+- **Dessin vectoriel** (inspiré d'Inkscape) : rectangles à coins arrondis, ellipses,
+  traits, crayon à main levée lissé en courbes, lignes brisées, texte ; chaque forme reste
+  modifiable (remplissage, contour, épaisseur, rotation, taille, texte).
+- **Filtres** avec aperçu en direct : luminosité, contraste, teinte et saturation,
+  niveaux, contraste automatique, niveaux de gris, sépia, négatif, seuil, postérisation,
+  flou, netteté, contours, relief, réduction du bruit, pixellisation, vignette, bruit ;
+  limités à la sélection s'il y en a une.
+- **Détourage automatique** : un modèle d'IA (U²-Net, Apache-2.0) trouve le sujet et rend
+  le fond transparent, en calque détouré ou en sélection à affiner. Le modèle (4,6 Mo) est
+  téléchargé une fois, à la première utilisation, empreinte SHA-256 vérifiée ; tout se
+  passe sur le PC, l'image n'est envoyée nulle part.
+- **Investigation** :
+  - métadonnées EXIF (appareil, réglages), position GPS, XMP, IPTC, profil de couleur,
+    commentaires, textes PNG ;
+  - indices de génération par IA : identifiants de contenu C2PA, type de source IPTC
+    « généré par IA », invites de Stable Diffusion / ComfyUI enregistrées dans le PNG,
+    logiciel générateur (Midjourney, DALL·E, Firefly…) ;
+  - miniature intégrée (peut montrer l'image avant retouche), données cachées après la
+    fin de l'image (extraction possible), empreinte SHA-256 ;
+  - vues d'analyse : points jaunes d'imprimante (code de suivi des imprimantes laser
+    couleur), spectre de fréquences (motifs répétés, traces de générateurs), bruit
+    résiduel, niveau d'erreur JPEG (zones retouchées), plans de bits (stéganographie) ;
+  - analyse à la demande : zones copiées-collées dans l'image, codes QR, comptage des
+    points jaunes, force du motif répété, injections de prompt (texte lu dans l'image,
+    y compris très pâle, et dans les métadonnées ; même analyse que Rusty PDF).
+  Un filigrane invisible du type SynthID ne se décode pas sans la clé de son éditeur :
+  l'investigation montre des indices, pas des preuves.
+- 7 langues (EN, FR, DE, IT, CH-fr, CH-de, CH-it), interface Rusty Suite, mise à jour
+  intégrée avec contrôle SHA-256 et retour arrière automatique.
+- **Portable** : un seul exécutable ; réglages, journal et modèle de détourage dans
+  `rusty_photo-data` à côté de lui.
+
+## Raccourcis
+
+Ctrl+Z / Ctrl+Y annuler / rétablir, Ctrl+S enregistrer le projet, Ctrl+O ouvrir, Ctrl+A /
+Ctrl+D tout sélectionner / désélectionner, Suppr effacer (forme ou pixels sélectionnés),
+Ctrl+0 ajuster, Ctrl + molette zoomer, Espace ou bouton du milieu pour déplacer la vue ;
+outils : V déplacer, M sélection, L lasso, W baguette, B pinceau, E gomme, G pot de
+peinture, I pipette, U rectangle, P crayon, T texte, C recadrer, H main.
+
+## Limites connues
+
+- AVIF : export seulement (la lecture demanderait une bibliothèque C).
+- Les images sont travaillées en 8 bits par canal (une image 16 bits est convertie).
+- Reconnaissance du texte des images (injections de prompt) : Windows seulement pour
+  l'instant ; sous Linux, seules les métadonnées sont analysées.
+
+## Compilation
+
+```
+cargo build --release
+```
+
+## Licences
+
+GPL-3.0-or-later. Modèle de détourage U²-Net : Apache-2.0 (Xuebin Qin et al.). Police
+Inter (OFL) fournie par le kit Rusty Suite.
