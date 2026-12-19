@@ -291,6 +291,8 @@ fn status(app: &mut App, ui: &mut egui::Ui) {
             parts.push(app.lang.tf("status.selection", &[("w", &w.to_string()), ("h", &h.to_string())]));
         }
         ui.label(Text::Caption.rich(parts.join("   ·   ")).color(tk::TEXT_SECONDARY));
+        let lang = app.lang.clone();
+        super::tools::backdrop_picker(ui, &lang, &mut app.tools);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui.small_button(app.lang.t("view.fit")).clicked() {
                 app.canvas.fit = true;

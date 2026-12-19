@@ -44,6 +44,8 @@ pub struct VideoState {
     ask_ffmpeg: Option<PathBuf>,
     ffmpeg_progress: Arc<AtomicU64>,
     ffmpeg_rx: Option<(PathBuf, Receiver<Result<(), String>>)>,
+    /// Le prochain clip ouvert s'ajoute à la suite du clip ouvert (au lieu de le remplacer).
+    pub append_next: bool,
     pub investigation: super::video_investigation::State,
     pub revealer: super::revealer::State,
 }
@@ -57,6 +59,25 @@ impl VideoState {
 /// Le fichier est-il une vidéo (lue par FFmpeg) plutôt qu'une image animée ?
 pub fn is_video_file(path: &Path) -> bool {
     path.extension().is_some_and(|e| video::ffmpeg::EXTENSIONS.contains(&e.to_string_lossy().to_lowercase().as_str()))
+}
+
+/// Clip reçu : ajouté à la suite si demandé (et qu'un clip est ouvert), sinon il remplace.
+fn receive_clip(app: &mut App, clip: Clip, path: Option<PathBuf>, metadata: Vec<(String, String)>, truncated: bool) {
+    if std::mem::take(&mut app.video.append_next) {
+        if let Some(mut cur) = app.video.clip.take() {
+            cur.append(clip);
+            let (p, m) = (app.video.path.clone(), app.video.metadata.clone());
+            set_clip(app, cur, p, m, false);
+            return;
+        }
+    }
+    set_clip(app, clip, path, metadata, truncated);
+}
+
+/// Ouvre `path` et l'ajoute à la suite de la vidéo ouverte.
+pub fn open_append(app: &mut App, path: &Path) {
+    app.video.append_next = true;
+    open(app, path);
 }
 
 /// Remplace le clip ouvert.
@@ -85,7 +106,7 @@ pub fn open(app: &mut App, path: &Path) {
         return;
     }
     match video::open(path) {
-        Ok(clip) => set_clip(app, clip, Some(path.to_path_buf()), Vec::new(), false),
+        Ok(clip) => receive_clip(app, clip, Some(path.to_path_buf()), Vec::new(), false),
         Err(e) => {
             app.toasts.push(Tone::Error, app.lang.t("file.open_failed"), e);
         }
@@ -133,7 +154,7 @@ pub fn poll(app: &mut App, ctx: &egui::Context) {
         let path = app.video.loading.take().map(|(p, _, _)| p);
         match r {
             Ok(v) => {
-                set_clip(app, v.clip, path, v.metadata, v.truncated);
+                receive_clip(app, v.clip, path, v.metadata, v.truncated);
                 if app.video.truncated {
                     app.toasts.push(Tone::Warning, app.lang.tf("video.truncated", &[("max", &video::ffmpeg::MAX_FRAMES.to_string())]), String::new());
                 }

@@ -79,6 +79,35 @@ fn selection_tint(ctx: &egui::Context, mask: &GrayImage) -> egui::TextureHandle 
     ctx.load_texture("rusty_photo_selection", img, egui::TextureOptions::NEAREST)
 }
 
+/// Fond derrière l'image (zones transparentes) : damier ou couleur unie, au choix, pour
+/// mieux voir ce qui est transparent ou presque.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Backdrop {
+    #[default]
+    Checker,
+    Black,
+    White,
+    Grey,
+    /// Couleur choisie (`ToolState::backdrop_color`).
+    Custom,
+}
+
+impl Backdrop {
+    pub const ALL: [(Backdrop, &'static str); 5] = [(Backdrop::Checker, "bg.checker"), (Backdrop::Black, "bg.black"), (Backdrop::White, "bg.white"), (Backdrop::Grey, "bg.grey"), (Backdrop::Custom, "bg.custom")];
+}
+
+/// Peint le fond choisi dans `r`.
+pub fn paint_backdrop(p: &egui::Painter, r: Rect, b: Backdrop, custom: [u8; 3]) {
+    let color = match b {
+        Backdrop::Checker => return checkerboard(p, r),
+        Backdrop::Black => Color32::BLACK,
+        Backdrop::White => Color32::WHITE,
+        Backdrop::Grey => Color32::from_gray(128),
+        Backdrop::Custom => Color32::from_rgb(custom[0], custom[1], custom[2]),
+    };
+    p.rect_filled(r, 0.0, color);
+}
+
 /// Damier sous les zones transparentes.
 fn checkerboard(p: &egui::Painter, r: Rect) {
     p.rect_filled(r, 0.0, Color32::from_gray(200));
@@ -242,7 +271,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
         app.canvas.tex_rev = ed.revision;
     }
-    checkerboard(&painter, doc_rect);
+    paint_backdrop(&painter, doc_rect, app.tools.backdrop, app.tools.backdrop_color);
     if let Some(t) = &app.canvas.texture {
         painter.image(t.id(), doc_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
     }

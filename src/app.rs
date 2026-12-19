@@ -97,6 +97,9 @@ pub struct App {
     pub confirm_tab: bool,
     /// Question de l'explorateur remise au prochain lancement (« Plus tard »).
     pub explorer_later: bool,
+    /// Fichiers déposés alors qu'une image ou une vidéo est ouverte : on demande quoi en
+    /// faire (vrai : vidéos).
+    pub pending_drop: Option<(Vec<PathBuf>, bool)>,
     /// Presse-papiers de l'éditeur (Copier / Couper / Coller), commun à tous les onglets.
     pub clipboard: Option<crate::editor::Clip>,
     /// Octets du fichier ouvert (analyse des métadonnées et des données cachées).
@@ -145,6 +148,7 @@ impl App {
             confirm_tab: false,
             clipboard: None,
             explorer_later: false,
+            pending_drop: None,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
@@ -213,6 +217,7 @@ impl App {
             confirm_tab: false,
             clipboard: None,
             explorer_later: false,
+            pending_drop: None,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
@@ -280,20 +285,7 @@ impl App {
     pub fn browse_add_layers(&mut self) {
         let filter_name = self.lang.t("file.images");
         let Some(files) = self.file_dialog().add_filter(filter_name, crate::io::OPEN_EXTENSIONS).pick_files() else { return };
-        for f in files {
-            match crate::io::open(&f) {
-                Ok(doc) => {
-                    let name = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                    let img = doc.composite();
-                    if let Some(ed) = self.editor.as_mut() {
-                        ed.add_image_layer(img, &name);
-                    }
-                }
-                Err(e) => {
-                self.toasts.push(Tone::Error, self.lang.t("file.open_failed"), e);
-            }
-            }
-        }
+        self.add_files_as_layers(&files);
     }
 
     /// Nouveau document vierge.
@@ -461,26 +453,33 @@ impl App {
         if files.is_empty() {
             return;
         }
-        // Pages vidéo : le fichier déposé s'ouvre comme vidéo.
-        if matches!(self.section, Section::VideoEditor | Section::VideoInvestigation | Section::Revealer) {
-            crate::ui::video::open(self, &files[0]);
+        let video_page = matches!(self.section, Section::VideoEditor | Section::VideoInvestigation | Section::Revealer);
+        // Vidéo (ou fichier déposé sur une page vidéo) : à ajouter ou à ouvrir à la place.
+        if video_page || crate::ui::video::is_video_file(&files[0]) {
+            if !video_page {
+                self.section = Section::VideoEditor;
+            }
+            if self.video.clip.is_some() {
+                self.pending_drop = Some((files, true));
+            } else {
+                crate::ui::video::open(self, &files[0]);
+            }
             return;
         }
-        // Une vidéo déposée ailleurs s'ouvre aussi dans l'éditeur vidéo.
-        if crate::ui::video::is_video_file(&files[0]) {
-            self.section = Section::VideoEditor;
-            crate::ui::video::open(self, &files[0]);
-            return;
-        }
-        // Sans image ouverte : chaque fichier dans son onglet ; sinon ajoutés en calques.
+        // Images : sans image ouverte, chacune dans son onglet ; sinon on demande.
         if self.editor.is_none() {
             for f in &files {
                 self.open_path(f);
             }
-            return;
+        } else {
+            self.pending_drop = Some((files, false));
         }
+    }
+
+    /// Ajoute des images en calques au document affiché.
+    pub fn add_files_as_layers(&mut self, files: &[PathBuf]) {
         for f in files {
-            match crate::io::open(&f) {
+            match crate::io::open(f) {
                 Ok(doc) => {
                     let name = f.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                     let img = doc.composite();
@@ -489,8 +488,8 @@ impl App {
                     }
                 }
                 Err(e) => {
-                self.toasts.push(Tone::Error, self.lang.t("file.open_failed"), e);
-            }
+                    self.toasts.push(Tone::Error, self.lang.t("file.open_failed"), e);
+                }
             }
         }
     }
@@ -576,6 +575,7 @@ impl eframe::App for App {
         crate::ui::matting::window(self, ctx);
         crate::ui::video::ffmpeg_window(self, ctx);
         crate::ui::settings::explorer_question(self, ctx);
+        crate::ui::dialogs::drop_choice(self, ctx);
         self.kit_windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
