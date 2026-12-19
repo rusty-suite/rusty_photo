@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.4.0] - 2026-12-19
+
 ### Ajouté
 - Cinq pages : Éditeur d'images, Éditeur vidéo, Enquête image, Enquête vidéo et Révélateur.
 - Vidéos et images animées : GIF, APNG, WebP animé, suites d'images numérotées, et vidéos MP4, MOV, AVI, MKV, WebM, WMV… lues par les bibliothèques FFmpeg 8.1 (LGPL). FFmpeg est téléchargé une seule fois, à la première vidéo et avec accord, depuis une copie publiée dans les releases de Rusty Photo, empreinte SHA-256 vérifiée ; seules les bibliothèques sont extraites, aucun programme n'est lancé.
