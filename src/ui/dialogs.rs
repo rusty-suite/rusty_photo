@@ -320,3 +320,60 @@ pub fn ask_save(app: &mut App, ctx: &egui::Context, id: &str, text_key: &str) ->
         _ => SaveAnswer::Pending,
     }
 }
+
+/// Fichier déposé alors qu'une image (ou une vidéo) est ouverte : ouvrir à part ou ajouter
+/// à ce qui est ouvert.
+pub fn drop_choice(app: &mut App, ctx: &egui::Context) {
+    let Some((files, video)) = app.pending_drop.clone() else { return };
+    let lang = app.lang.clone();
+    let names: Vec<String> = files.iter().filter_map(|f| f.file_name()).map(|n| n.to_string_lossy().into_owned()).collect();
+    let (mut open, mut choice) = (true, 0);
+    let (title, add, separate) = if video {
+        ("drop.video_title", "drop.video_append", "drop.video_replace")
+    } else {
+        ("drop.image_title", "drop.image_layers", "drop.image_tabs")
+    };
+    ui_kit::dialog(
+        ctx,
+        "drop_choice",
+        ui_kit::icons::phosphor::FILE_PLUS,
+        &lang.t(title),
+        &mut open,
+        |ui| {
+            ui.set_max_width(460.0);
+            for n in names.iter().take(8) {
+                ui.label(Text::Body.rich(format!("• {n}")).color(tk::TEXT_PRIMARY));
+            }
+            if names.len() > 8 {
+                ui.label(Text::Caption.rich(format!("+{}", names.len() - 8)).color(tk::TEXT_MUTED));
+            }
+        },
+        |ui| {
+            if ui_kit::button(ui, &lang.t(separate), ButtonKind::Primary).clicked() {
+                choice = 1;
+            }
+            if ui_kit::button(ui, &lang.t(add), ButtonKind::Secondary).clicked() {
+                choice = 2;
+            }
+            if ui_kit::button(ui, &lang.t("close.cancel"), ButtonKind::Quiet).clicked() {
+                choice = 3;
+            }
+        },
+    );
+    if choice == 0 && open {
+        return;
+    }
+    app.pending_drop = None;
+    match (choice, video) {
+        (1, false) => {
+            for f in &files {
+                app.open_path(f);
+            }
+        }
+        (2, false) => app.add_files_as_layers(&files),
+        (1, true) => super::video::open(app, &files[0]),
+        (2, true) => super::video::open_append(app, &files[0]),
+        _ => {}
+    }
+}
+

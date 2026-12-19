@@ -35,6 +35,8 @@ pub struct Deep {
     pub phash: u64,
     /// Générateurs d'IA possibles, du plus probable au moins probable.
     pub generators: Vec<crate::forensics::generator::Guess>,
+    /// Filigranes invisibles de Stable Diffusion (SDXL, puis SD 1.x).
+    pub watermarks: [crate::forensics::watermark::Check; 2],
     /// Bruit : niveau habituel (0 à 1) et part des zones au grain différent.
     pub noise_level: f32,
     pub noise_irregular: f32,
@@ -53,6 +55,57 @@ pub struct InvestigationState {
     deep: Option<Deep>,
     deep_rx: Option<Receiver<Deep>>,
     thumb_tex: Option<egui::TextureHandle>,
+    /// Pixels du fichier d'origine (la couleur sous la transparence y est intacte, alors que
+    /// l'image recomposée des calques la met à zéro).
+    original: Option<std::sync::Arc<image::RgbaImage>>,
+    /// Lecture des données cachées : en cours, puis résultat.
+    hidden_rx: Option<Receiver<Hidden>>,
+    hidden: Option<Hidden>,
+}
+
+/// Résultat de « Lire les données cachées ».
+pub struct Hidden {
+    pub report: crate::forensics::hidden::Report,
+    /// Codes QR et texte lus dans ce qui est sous la transparence.
+    pub qr: Vec<String>,
+    pub text_lines: Vec<String>,
+    pub injections: usize,
+}
+
+/// Pixels d'origine du fichier ouvert (sinon l'image recomposée), gardés pour la page.
+fn original(app: &mut App) -> Option<std::sync::Arc<image::RgbaImage>> {
+    if app.investigation.original.is_none() {
+        let ed = app.editor.as_ref()?;
+        let decoded = app.file_bytes.as_deref().and_then(|b| crate::io::decode(b).ok()).filter(|i| i.dimensions() == (ed.doc.width, ed.doc.height));
+        app.investigation.original = Some(std::sync::Arc::new(decoded.unwrap_or_else(|| ed.doc.composite())));
+    }
+    app.investigation.original.clone()
+}
+
+fn start_hidden(app: &mut App) {
+    let Some(img) = original(app) else { return };
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let report = crate::forensics::hidden::read(&img);
+        // Ce qui est sous la transparence, lu comme une image : codes QR et texte.
+        let (mut qr, mut text_lines, mut injections) = (Vec::new(), Vec::new(), 0);
+        if report.hidden_pixels > 0 {
+            let mut shown = crate::forensics::hidden::revealed(&img);
+            for p in shown.pixels_mut() {
+                if p[3] == 0 {
+                    *p = image::Rgba([0, 0, 0, 255]);
+                }
+            }
+            qr = crate::forensics::patterns::qr_codes(&shown);
+            if let Ok(lines) = rusty_core::ocr::recognize(shown.width(), shown.height(), shown.as_raw()) {
+                text_lines = lines.into_iter().map(|l| l.text()).filter(|t| !t.trim().is_empty()).collect();
+            }
+            injections = crate::forensics::injection::scan(&shown, &[]).findings.len();
+        }
+        let _ = tx.send(Hidden { report, qr, text_lines, injections });
+    });
+    app.investigation.hidden_rx = Some(rx);
+    app.investigation.hidden = None;
 }
 
 /// Résultat de l'analyse arrivé.
@@ -62,12 +115,17 @@ pub fn poll(app: &mut App, ctx: &egui::Context) {
         st.deep = Some(d);
         st.deep_rx = None;
     }
-    if st.deep_rx.is_some() {
+    if let Some(h) = st.hidden_rx.as_ref().and_then(|rx| rx.try_recv().ok()) {
+        st.hidden = Some(h);
+        st.hidden_rx = None;
+    }
+    if st.deep_rx.is_some() || st.hidden_rx.is_some() {
         ctx.request_repaint_after(std::time::Duration::from_millis(200));
     }
 }
 
 fn start_deep(app: &mut App) {
+    let Some(orig) = original(app) else { return };
     let Some(ed) = app.editor.as_ref() else { return };
     let img = ed.doc.composite();
     let texts = app.investigation.report.as_ref().map(|r| r.texts.clone()).unwrap_or_default();
@@ -87,7 +145,8 @@ fn start_deep(app: &mut App) {
             patterns: crate::forensics::noise::patterns(&img, 6, 4.0),
             jpeg: bytes.as_deref().and_then(|b| stats::jpeg_quality(b)),
             lsb: stats::lsb_embedding(&img),
-            alpha_hidden: crate::forensics::views::hidden_under_alpha(&img),
+            alpha_hidden: crate::forensics::views::hidden_under_alpha(&orig),
+            watermarks: [crate::forensics::watermark::check_sdxl(&orig), crate::forensics::watermark::check_sd1(&orig)],
             thumb_distance: thumb.as_ref().map(|t| stats::distance(stats::dhash(t), phash)),
             phash,
             copies: crate::forensics::patterns::copy_move(&img),
@@ -145,6 +204,7 @@ fn summary(app: &mut App, ui: &mut egui::Ui) {
         if let Some(d) = app.investigation.deep.as_ref() {
             deep_results(ui, &lang, d);
         }
+        hidden_section(app, ui);
         let Some(report) = app.investigation.report.clone() else { return };
         if app.file_bytes.is_none() {
             ui.label(Text::Caption.rich(lang.t("inv.no_file")).color(tk::TEXT_MUTED));
@@ -208,6 +268,86 @@ fn summary(app: &mut App, ui: &mut egui::Ui) {
 /// Écart d'empreinte au-delà duquel la miniature n'est plus la même image (une miniature
 /// avec bandes noires reste en dessous ; un recadrage ou une retouche visible le dépasse).
 const THUMB_DIFFERENT: u32 = 14;
+
+/// Filigranes invisibles de Stable Diffusion : verdict et bits conformes.
+fn watermark_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, checks: &[crate::forensics::watermark::Check; 2]) {
+    use crate::forensics::watermark::Verdict;
+    ui.add_space(tk::SPACE_2);
+    ui.label(Text::BodyStrong.rich(lang.t("wm.title")).color(tk::TEXT_PRIMARY));
+    for (c, name) in checks.iter().zip(["Stable Diffusion XL / Stability AI", "Stable Diffusion 1.x"]) {
+        let color = match c.verdict {
+            Verdict::VeryLikely | Verdict::Likely => tk::DANGER,
+            Verdict::Partial => tk::WARNING,
+            _ => tk::TEXT_SECONDARY,
+        };
+        let text = lang.tf(c.verdict.key(), &[("name", name), ("match", &c.matching.to_string()), ("total", &c.total.to_string())]);
+        ui.add(egui::Label::new(Text::Body.rich(text).color(color)).wrap());
+    }
+    ui.label(Text::Caption.rich(lang.t("wm.caveat")).color(tk::TEXT_MUTED));
+}
+
+/// « Lire les données cachées » : bouton, puis ce qui a été trouvé et l'export des flux.
+fn hidden_section(app: &mut App, ui: &mut egui::Ui) {
+    let lang = app.lang.clone();
+    let running = app.investigation.hidden_rx.is_some();
+    let mut export = false;
+    ui_kit::card(ui, |ui| {
+        ui.label(Text::Heading.rich(lang.t("hidden.title")).color(tk::TEXT_PRIMARY));
+        ui.add(egui::Label::new(Text::Caption.rich(lang.t("hidden.help")).color(tk::TEXT_MUTED)).wrap());
+        ui.horizontal(|ui| {
+            ui.add_enabled_ui(!running, |ui| {
+                if ui_kit::button_icon(ui, ph::DETECTIVE, &lang.t("hidden.read"), ButtonKind::Secondary).clicked() {
+                    start_hidden(app);
+                }
+            });
+            if running {
+                ui.spinner();
+            }
+        });
+        let Some(h) = app.investigation.hidden.as_ref() else { return };
+        let r = &h.report;
+        let color = if r.hidden_pixels > 0 { tk::WARNING } else { tk::SUCCESS };
+        ui.label(Text::Body.rich(lang.tf("hidden.pixels", &[("count", &r.hidden_pixels.to_string())])).color(color));
+        for q in &h.qr {
+            ui.label(Text::BodyStrong.rich(lang.tf("hidden.qr", &[("text", q)])).color(tk::DANGER));
+        }
+        if !h.text_lines.is_empty() {
+            ui.label(Text::BodyStrong.rich(lang.t("hidden.ocr")).color(tk::DANGER));
+            for l in h.text_lines.iter().take(20) {
+                ui.add(egui::Label::new(Text::Body.rich(format!("« {l} »")).color(tk::TEXT_PRIMARY)).wrap());
+            }
+        }
+        if h.injections > 0 {
+            ui.label(Text::BodyStrong.rich(lang.tf("hidden.injections", &[("count", &h.injections.to_string())])).color(tk::DANGER));
+        }
+        if r.findings.is_empty() {
+            ui.label(Text::Body.rich(lang.t("hidden.nothing")).color(tk::TEXT_SECONDARY));
+        }
+        for f in r.findings.iter().take(40) {
+            let what = match &f.content {
+                crate::forensics::hidden::Content::Text(t) => lang.tf("hidden.found_text", &[("text", t)]),
+                crate::forensics::hidden::Content::File(name, pos) => lang.tf("hidden.found_file", &[("format", name), ("pos", &pos.to_string())]),
+            };
+            ui.label(Text::Caption.rich(format!("{} · {}", lang.t(f.source.key), f.source.detail)).color(tk::TEXT_MUTED));
+            ui.add(egui::Label::new(Text::Body.rich(what).color(tk::TEXT_PRIMARY)).wrap());
+        }
+        if ui_kit::button_icon(ui, ph::DOWNLOAD_SIMPLE, &lang.t("hidden.export"), ButtonKind::Quiet).on_hover_text(lang.t("hidden.export_tip")).clicked() {
+            export = true;
+        }
+    });
+    if export {
+        let Some(dir) = app.file_dialog().pick_folder() else { return };
+        let Some(h) = app.investigation.hidden.as_ref() else { return };
+        let mut written = 0;
+        for (src, bytes) in &h.report.streams {
+            let name: String = format!("{}-{}", src.key.trim_start_matches("hidden."), src.detail).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+            if std::fs::write(dir.join(format!("{name}.bin")), bytes).is_ok() {
+                written += 1;
+            }
+        }
+        app.toasts.push(Tone::Success, lang.tf("hidden.exported", &[("count", &written.to_string())]), String::new());
+    }
+}
 
 /// Détail du bruit (grain habituel, zones différentes) et des motifs répétés.
 fn noise_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
@@ -287,6 +427,7 @@ fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
             Some(_) => line(ui, true, lang.t("inv.thumb_same")),
             None => {}
         }
+        watermark_results(ui, lang, &d.watermarks);
         noise_results(ui, lang, d);
         generator_results(ui, lang, &d.generators);
         ui.label(Text::Caption.rich(lang.t("inv.phash")).color(tk::TEXT_MUTED));
@@ -318,9 +459,10 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
         None => 0,
         Some(v) => View::ALL.iter().position(|x| std::mem::discriminant(x) == std::mem::discriminant(&v)).map_or(0, |i| i + 1),
     };
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         ui.label(Text::Label.rich(lang.t("view.label")).color(tk::TEXT_SECONDARY));
         ui_kit::select(ui, "inv_view", &mut idx, &labels);
+        super::tools::backdrop_picker(ui, &lang, &mut app.tools);
     });
     let chosen = if idx == 0 { None } else { Some(View::ALL[idx - 1]) };
     // Garde les réglages de la vue si on ne change pas de type.
@@ -353,16 +495,26 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
         ui.label(Text::Caption.rich(lang.t(&format!("{}_help", v.key()))).color(tk::TEXT_MUTED));
     }
     app.investigation.view = view;
+    let orig = original(app);
     let Some(ed) = app.editor.as_ref() else { return };
     let rev = ed.revision;
     let stale = app.investigation.view_tex.as_ref().is_none_or(|(_, v, r)| *v != view || *r != rev);
     if stale {
-        // Image réduite à l'affichage (au plus 1600 px), sauf le spectre (déjà réduit).
         let full = ed.doc.composite();
-        let base = image::imageops::thumbnail(&full, 1600, 1600);
         let out = match view {
-            Some(v) => v.apply(&base),
-            None => base,
+            // Bits et couleur sous la transparence : lus sur les pixels d'origine en pleine
+            // taille, puis réduits sans mélange (une réduction lissée inventerait des
+            // pixels semi-transparents et brouillerait les bits).
+            Some(v @ (View::UnderAlpha | View::BitPlane { .. })) => {
+                let src = orig.as_deref().unwrap_or(&full);
+                let shown = v.apply(src);
+                let (w, h) = shown.dimensions();
+                let k = (1600.0 / w.max(h) as f32).min(1.0);
+                image::imageops::resize(&shown, ((w as f32 * k) as u32).max(1), ((h as f32 * k) as u32).max(1), image::imageops::FilterType::Nearest)
+            }
+            // Image réduite à l'affichage (au plus 1600 px), sauf le spectre (déjà réduit).
+            Some(v) => v.apply(&image::imageops::thumbnail(&full, 1600, 1600)),
+            None => image::imageops::thumbnail(&full, 1600, 1600),
         };
         let ci = egui::ColorImage::from_rgba_unmultiplied([out.width() as usize, out.height() as usize], out.as_raw());
         let tex = ui.ctx().load_texture("inv_view", ci, egui::TextureOptions::LINEAR);
@@ -371,7 +523,10 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
     let Some((tex, _, _)) = &app.investigation.view_tex else { return };
     let size = tex.size_vec2();
     let k = (ui.available_width() / size.x).min(1.0);
-    let resp = ui.image((tex.id(), size * k));
+    // Fond choisi derrière l'image (zones transparentes, ou vue « sous la transparence »).
+    let (rect, _) = ui.allocate_exact_size(size * k, egui::Sense::hover());
+    super::canvas::paint_backdrop(&ui.painter_at(rect), rect, app.tools.backdrop, app.tools.backdrop_color);
+    let resp = ui.put(rect, egui::Image::new((tex.id(), size * k)));
     // Zones copiées-collées entourées sur l'image d'origine.
     if view.is_none() {
         if let Some(d) = app.investigation.deep.as_ref() {
@@ -400,4 +555,19 @@ pub fn deep_done(app: &App) -> bool {
 #[cfg(test)]
 pub fn injection_count(app: &App) -> usize {
     app.investigation.deep.as_ref().map_or(0, |d| d.injections.len())
+}
+
+#[cfg(test)]
+pub fn start_hidden_for_tests(app: &mut App) {
+    start_hidden(app);
+}
+
+#[cfg(test)]
+pub fn hidden_done(app: &App) -> bool {
+    app.investigation.hidden.is_some()
+}
+
+#[cfg(test)]
+pub fn hidden_texts(app: &App) -> Vec<String> {
+    app.investigation.hidden.as_ref().map(|h| h.report.findings.iter().filter_map(|f| if let crate::forensics::hidden::Content::Text(t) = &f.content { Some(t.clone()) } else { None }).collect()).unwrap_or_default()
 }

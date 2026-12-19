@@ -9,9 +9,11 @@
 //! - `injection` : injections de prompt (texte de l'image et des métadonnées).
 
 pub mod generator;
+pub mod hidden;
 pub mod injection;
 pub mod metadata;
 pub mod noise;
 pub mod patterns;
 pub mod stats;
 pub mod views;
+pub mod watermark;

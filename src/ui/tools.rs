@@ -84,6 +84,9 @@ pub struct ToolState {
     pub feather: f32,
     /// Zone sélectionnée teintée sur l'image (en plus du contour animé).
     pub show_selection: bool,
+    /// Fond derrière l'image (éditeur et enquête) et sa couleur s'il est personnalisé.
+    pub backdrop: super::canvas::Backdrop,
+    pub backdrop_color: [u8; 3],
     /// Formes : remplir, contour, épaisseur, rayon des coins.
     pub shape_fill: bool,
     pub shape_stroke: bool,
@@ -110,6 +113,8 @@ impl Default for ToolState {
             sel_op: Op::Replace,
             feather: 0.0,
             show_selection: true,
+            backdrop: Default::default(),
+            backdrop_color: [255, 0, 255],
             shape_fill: true,
             shape_stroke: true,
             stroke_width: 3.0,
@@ -195,6 +200,22 @@ pub fn parse_hex(s: &str) -> Option<[u8; 4]> {
         6 => Some([byte(0)?, byte(2)?, byte(4)?, 255]),
         8 => Some([byte(0)?, byte(2)?, byte(4)?, byte(6)?]),
         _ => None,
+    }
+}
+
+/// Choix du fond derrière l'image (damier, noir, blanc, gris ou couleur).
+pub fn backdrop_picker(ui: &mut egui::Ui, lang: &crate::lang::Lang, t: &mut ToolState) {
+    use super::canvas::Backdrop;
+    ui.label(Text::Caption.rich(lang.t("bg.label")).color(tk::TEXT_SECONDARY));
+    let labels: Vec<String> = Backdrop::ALL.iter().map(|(_, k)| lang.t(k)).collect();
+    let mut idx = Backdrop::ALL.iter().position(|(b, _)| *b == t.backdrop).unwrap_or(0);
+    if ui_kit::select(ui, "backdrop", &mut idx, &labels) {
+        t.backdrop = Backdrop::ALL[idx].0;
+    }
+    if t.backdrop == Backdrop::Custom {
+        let mut c = [t.backdrop_color[0], t.backdrop_color[1], t.backdrop_color[2], 255];
+        color_swatch(ui, &mut c, &lang.t("bg.custom"));
+        t.backdrop_color = [c[0], c[1], c[2]];
     }
 }
 
