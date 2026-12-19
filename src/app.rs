@@ -32,6 +32,9 @@ pub struct Settings {
     /// Qualité JPEG proposée à l'export.
     #[serde(default = "default_quality")]
     pub jpeg_quality: u8,
+    /// Question « ouvrir les images et vidéos avec Rusty Photo ? » déjà posée.
+    #[serde(default)]
+    pub explorer_asked: bool,
 }
 
 fn default_quality() -> u8 {
@@ -40,7 +43,7 @@ fn default_quality() -> u8 {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90 }
+        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90, explorer_asked: false }
     }
 }
 
@@ -154,9 +157,25 @@ impl App {
             app.toasts.push(Tone::Warning, app.lang.t("kit.update_restored"), text);
         }
         if let Some(p) = open {
-            app.open_path(&p);
+            app.open_any(&p);
         }
+        // Inscriptions de l'explorateur remises à jour (programme portable : il a pu
+        // changer de dossier), sans ralentir l'ouverture.
+        let tr = app.lang.clone();
+        std::thread::spawn(move || crate::explorer::refresh(&tr));
         app
+    }
+
+    /// Ouvre un fichier reçu (explorateur, glisser-déposer) : vidéo dans l'éditeur vidéo,
+    /// image dans un nouvel onglet de l'éditeur d'images.
+    pub fn open_any(&mut self, path: &Path) {
+        if crate::ui::video::is_video_file(path) {
+            self.section = Section::VideoEditor;
+            crate::ui::video::open(self, path);
+        } else {
+            self.section = Section::Editor;
+            self.open_path(path);
+        }
     }
 
     /// Application sans fenêtre ni réseau, pour les tests de l'interface (toile simulée).
@@ -168,7 +187,8 @@ impl App {
         App {
             lang,
             work_dir,
-            settings: Settings::default(),
+            // Jamais de question ni d'écriture dans l'explorateur pendant les tests.
+            settings: Settings { explorer_asked: true, ..Settings::default() },
             logo: Logo::new(LogoAnim::Scan),
             toasts: ui_kit::Toasts::default(),
             zones: ui_kit::Zones::default(),
@@ -367,8 +387,8 @@ impl App {
         // Second lancement : fichier transmis ouvert ici, fenêtre ramenée au premier plan.
         let forwarded: Vec<Vec<String>> = self.args_rx.try_iter().collect();
         if !forwarded.is_empty() {
-            if let Some(p) = forwarded.into_iter().flatten().map(PathBuf::from).find(|p| p.is_file()) {
-                self.open_path(&p);
+            for p in forwarded.into_iter().flatten().map(PathBuf::from).filter(|p| p.is_file()) {
+                self.open_any(&p);
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
@@ -551,6 +571,7 @@ impl eframe::App for App {
         crate::ui::dialogs::show(self, ctx);
         crate::ui::matting::window(self, ctx);
         crate::ui::video::ffmpeg_window(self, ctx);
+        crate::ui::settings::explorer_question(self, ctx);
         self.kit_windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);

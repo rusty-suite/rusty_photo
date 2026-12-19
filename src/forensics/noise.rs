@@ -16,7 +16,6 @@ pub const BLOCK: u32 = 32;
 /// Bruit de chaque carré (0 à 1), en lignes de `cols` carrés.
 pub struct NoiseGrid {
     pub cols: u32,
-    pub rows: u32,
     pub values: Vec<f32>,
 }
 
@@ -52,7 +51,7 @@ pub fn grid(img: &RgbaImage) -> NoiseGrid {
         count[i] += 1;
     }
     let values = sum.iter().zip(count).map(|(s, c)| s / c.max(1) as f32).collect();
-    NoiseGrid { cols, rows, values }
+    NoiseGrid { cols, values }
 }
 
 /// Carte du bruit en fausses couleurs, à la taille de l'image : chaque carré coloré selon
@@ -147,7 +146,7 @@ mod tests {
             }
         }
         let g = grid(&img);
-        assert_eq!((g.cols, g.rows), (4, 4));
+        assert_eq!((g.cols, g.values.len()), (4, 16));
         let corner = g.values[(3 * 4 + 3) as usize];
         assert!(corner < g.values[0] / 4.0, "zone lisse : {corner} contre {}", g.values[0]);
         assert!(g.irregular_share() > 0.2);

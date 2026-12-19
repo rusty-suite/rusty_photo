@@ -13,6 +13,7 @@
 mod app;
 mod doc;
 mod editor;
+mod explorer;
 mod filters;
 mod forensics;
 mod io;
