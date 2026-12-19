@@ -56,6 +56,9 @@ crop_to_selection = "Auf Auswahl zuschneiden"
 filters = "Filter"
 
 [tool]
+measure = "Messen: Länge und Winkel, nach Kalibrierung in echten Einheiten (R)"
+poly_lasso = "Schnittlinien: ein Klick pro Ecke, Doppelklick zum Schliessen (K)"
+color_select = "Farbauswahl: alle Pixel der angeklickten Farbe (J)"
 move = "Verschieben (V): aktive Ebene oder angeklickte Form"
 rect_select = "Rechteckauswahl (M)"
 ellipse_select = "Ellipsenauswahl"
@@ -79,6 +82,8 @@ bg_color = "Zweite Farbe (Füllung, Verlaufsende)"
 swap_colors = "Beide Farben tauschen"
 
 [opt]
+poly_lasso_help = "Klicken Sie, um jede Ecke der Schnittlinie zu setzen. Doppelklick, Eingabe oder ein Klick auf die erste Ecke schliesst die Form, die zur Auswahl wird. Esc bricht ab."
+color_select_help = "Klicken Sie auf eine Farbe: alle Pixel dieser Farbe im ganzen Bild werden ausgewählt, je nach Toleranz. Danach: löschen, Farbe ändern, füllen, kopieren oder ausschneiden."
 size = "Grösse"
 hardness = "Härte"
 opacity = "Deckkraft"
@@ -101,6 +106,7 @@ crop_help = "Zeichnen Sie den zu behaltenden Rahmen."
 move_help = "Ziehen, um die Ebene zu verschieben; auf einer Formebene eine Form anklicken, um sie auszuwählen und zu verschieben (Entf löscht sie)."
 
 [layers]
+pasted = "Eingefügt"
 title = "Ebenen"
 add = "Neue Ebene"
 add_vector = "Neue Formebene"
@@ -179,6 +185,7 @@ keep_ratio = "Proportionen beibehalten"
 apply = "Grösse ändern"
 
 [close]
+tab_text = "Dieses Bild hat ungespeicherte Änderungen. Vor dem Schliessen des Tabs speichern? Das Programm bleibt geöffnet."
 title = "Ungespeicherte Änderungen"
 text = "Projekt vor dem Schliessen speichern?"
 save = "Speichern"
@@ -254,6 +261,7 @@ group_text = "Texte und Kommentare"
 group_hidden = "Versteckte Elemente"
 
 [matting]
+other_image = "Freistellen für ein Bild beendet, das nicht mehr angezeigt wird: nichts wurde geändert. Starten Sie es für das angezeigte Bild erneut."
 button = "Freistellen"
 tip = "Automatisches Freistellen (lokale KI)"
 title = "Automatisches Freistellen"
@@ -297,3 +305,37 @@ origin_faint = "sehr blasser Text im Bild"
 origin_metadata = "Metadaten"
 origin_annotation = "Anmerkung"
 origin_bookmark = "Lesezeichen"
+
+[sel]
+label = "Auswahl:"
+copy = "Kopieren (Strg+C)"
+cut = "Ausschneiden (Strg+X)"
+paste = "Als neue Ebene an derselben Stelle einfügen (Strg+V)"
+delete = "Ausgewählte Pixel löschen (Entf)"
+fill = "Mit der Hauptfarbe füllen"
+recolor = "Farbe in die Hauptfarbe ändern, Schattierung bleibt"
+show = "Ausgewählten Bereich anzeigen (eingefärbt)"
+copied = "Auswahl kopiert"
+
+[tabs]
+untitled = "Unbenannt"
+close = "Dieses Bild schliessen (das Programm bleibt geöffnet, Strg+W)"
+
+[gen]
+title = "Möglicher KI-Generator"
+none = "Kein Muster eines bekannten Generators gefunden"
+strong = "starke Spur (in der Datei genannt)"
+medium = "mittlere Spur"
+weak = "schwache Spur"
+reason_metadata = "Metadaten: « {text} »"
+reason_size = "Grösse {w} × {h} px: eine native Grösse dieses Generators"
+reason_grid64 = "Beide Seiten sind Vielfache von 64 px, üblich bei Diffusionsmodellen"
+reason_vae = "Regelmässiges 8-Pixel-Raster in den Details (Verhältnis {ratio}): Decoder latenter Diffusionsmodelle"
+caveat = "Spuren, keine Beweise: ein Foto kann diese Grössen haben, und Metadaten lassen sich löschen oder fälschen."
+
+[measure]
+help = "Ziehen Sie eine Linie auf dem Bild, um sie zu messen. Für echte Grössen ziehen Sie sie zuerst entlang eines Objekts bekannter Grösse (Lineal, Tür, Blatt Papier) und geben dann seine Länge ein."
+reference = "Diese Linie misst"
+calibrate = "Als Referenz verwenden"
+reset = "Massstab vergessen"
+caveat = "Der Massstab stimmt nur in der Ebene des Referenzobjekts: Näheres, Ferneres oder schräg Gesehenes wird falsch gemessen."

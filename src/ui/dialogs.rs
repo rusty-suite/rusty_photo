@@ -30,6 +30,13 @@ impl Dialogs {
     pub fn open_resize(&mut self, w: u32, h: u32) {
         self.resize = Some((w, h, true));
     }
+
+    /// Fenêtres qui modifient le document affiché (filtre avec aperçu, taille) : fermées
+    /// quand on change d'image, pour ne jamais s'appliquer à une autre.
+    pub fn close_document_dialogs(&mut self) {
+        self.filter = None;
+        self.resize = None;
+    }
 }
 
 /// Enregistre le projet (calques gardés) : à son emplacement, sinon « Enregistrer sous ».
@@ -262,18 +269,29 @@ fn resize(app: &mut App, ctx: &egui::Context) {
     app.dialogs.resize = (open && !ok).then_some((w, h, keep));
 }
 
-/// Fermeture avec des modifications non enregistrées : `true` = fermer.
-pub fn confirm_close(app: &mut App, ctx: &egui::Context) -> bool {
+/// Réponse à la question « Enregistrer les modifications ? ».
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveAnswer {
+    /// Pas encore répondu (ou enregistrement annulé dans la boîte de fichier).
+    Pending,
+    Saved,
+    Discarded,
+    Cancel,
+}
+
+/// Question posée pour le document affiché avant de le fermer (onglet) ou de quitter.
+/// `id` distingue les deux fenêtres, `text_key` le texte affiché.
+pub fn ask_save(app: &mut App, ctx: &egui::Context, id: &str, text_key: &str) -> SaveAnswer {
     let lang = app.lang.clone();
     let (mut open, mut choice) = (true, 0);
     ui_kit::dialog(
         ctx,
-        "confirm_close",
+        id,
         ui_kit::icons::WARNING,
         &lang.t("close.title"),
         &mut open,
         |ui| {
-            ui.label(Text::Body.rich(lang.t("close.text")).color(tk::TEXT_SECONDARY));
+            ui.label(Text::Body.rich(lang.t(text_key)).color(tk::TEXT_SECONDARY));
         },
         |ui| {
             if ui_kit::button(ui, &lang.t("close.save"), ButtonKind::Primary).clicked() {
@@ -290,21 +308,15 @@ pub fn confirm_close(app: &mut App, ctx: &egui::Context) -> bool {
     match choice {
         1 => {
             save_project(app);
-            let saved = app.editor.as_ref().is_some_and(|e| !e.dirty);
-            app.confirm_close = !saved;
-            saved
+            if app.editor.as_ref().is_some_and(|e| !e.dirty) {
+                SaveAnswer::Saved
+            } else {
+                SaveAnswer::Pending
+            }
         }
-        2 => {
-            app.confirm_close = false;
-            true
-        }
-        3 => {
-            app.confirm_close = false;
-            false
-        }
-        _ => {
-            app.confirm_close = open;
-            false
-        }
+        2 => SaveAnswer::Discarded,
+        3 => SaveAnswer::Cancel,
+        _ if !open => SaveAnswer::Cancel,
+        _ => SaveAnswer::Pending,
     }
 }
