@@ -62,7 +62,9 @@ injections de prompt).
     JPEG et type de tables (logiciel courant ou appareil/logiciel précis), test
     statistique de données cachées dans les bits de poids faible, pixels transparents
     qui gardent une couleur, miniature EXIF comparée à l'image, empreinte perceptuelle
-    (pour retrouver d'autres copies), générateur d'IA possible (métadonnées, tailles
+    (pour retrouver d'autres copies), filigranes invisibles de Stable Diffusion (SDXL,
+    SD 1.x), lecture des données cachées sous la transparence et dans les bits de poids
+    faible (texte, fichiers, QR), générateur d'IA possible (métadonnées, tailles
     natives, grille de 8 pixels des modèles de diffusion latente).
   Un filigrane invisible du type SynthID ne se décode pas sans la clé de son éditeur :
   l'investigation montre des indices, pas des preuves.
