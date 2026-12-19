@@ -7,6 +7,7 @@ pub mod investigation;
 pub mod layers;
 pub mod matting;
 pub mod settings;
+pub mod tabs;
 pub mod tools;
 
 use crate::app::App;
@@ -239,5 +240,135 @@ mod simulated {
             });
         }
         assert!(app.dialogs.new_doc && app.dialogs.export && app.matting.open, "fenêtres restées ouvertes");
+    }
+
+    fn click(ctx: &egui::Context, app: &mut App, pos: Pos2) {
+        let press = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+        frame(ctx, app, vec![Event::PointerMoved(pos)]);
+        frame(ctx, app, vec![press(true)]);
+        frame(ctx, app, vec![press(false)]);
+        frame(ctx, app, vec![]);
+    }
+
+    #[test]
+    fn cut_lines_make_a_selection_that_survives_a_click() {
+        let (ctx, mut app) = setup();
+        let c = canvas_center(&app);
+        app.tools.tool = Tool::PolyLasso;
+        for off in [egui::vec2(-50.0, -40.0), egui::vec2(50.0, -40.0), egui::vec2(50.0, 40.0)] {
+            click(&ctx, &mut app, c + off);
+        }
+        assert!(app.editor.as_ref().unwrap().selection.is_none(), "pas encore fermée");
+        // Clic sur le premier angle : la forme se ferme et devient la sélection.
+        click(&ctx, &mut app, c + egui::vec2(-50.0, -40.0));
+        assert!(app.editor.as_ref().unwrap().selection.is_some(), "découpe fermée en sélection");
+        // Un simple clic avec l'outil Rectangle ne retire plus la sélection.
+        app.tools.tool = Tool::RectSelect;
+        click(&ctx, &mut app, c + egui::vec2(100.0, 80.0));
+        assert!(app.editor.as_ref().unwrap().selection.is_some(), "sélection gardée après un clic");
+        // Échap la retire.
+        frame(&ctx, &mut app, vec![Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() }]);
+        assert!(app.editor.as_ref().unwrap().selection.is_none());
+    }
+
+    #[test]
+    fn colour_selection_then_recolor_copy_and_paste() {
+        let (ctx, mut app) = setup();
+        // Deux taches rouges séparées sur fond blanc.
+        if let Some(img) = app.editor.as_mut().unwrap().doc.layers[0].pixels_mut() {
+            for y in 10..30 {
+                for x in 10..30 {
+                    img.put_pixel(x, y, image::Rgba([220, 0, 0, 255]));
+                    img.put_pixel(x + 300, y + 200, image::Rgba([220, 0, 0, 255]));
+                }
+            }
+        }
+        app.editor.as_mut().unwrap().touched();
+        frame(&ctx, &mut app, vec![]);
+        // Clic sur la première tache : les deux sont sélectionnées (même couleur).
+        // Outil choisi d'abord : sa barre d'options change la place de la toile.
+        app.tools.tool = Tool::ColorSelect;
+        frame(&ctx, &mut app, vec![]);
+        // Repère réel de la toile : point de l'image sous le centre de l'écran.
+        let zoom = app.canvas.zoom;
+        let c = canvas_center(&app);
+        frame(&ctx, &mut app, vec![Event::PointerMoved(c)]);
+        let (cx, cy) = app.canvas.pointer.expect("pointeur sur l'image");
+        let at = |x: f32, y: f32| Pos2::new(c.x + (x - cx as f32) * zoom, c.y + (y - cy as f32) * zoom);
+        click(&ctx, &mut app, at(20.0, 20.0));
+        let sel = app.editor.as_ref().unwrap().selection.clone().expect("sélection de couleur");
+        assert!(sel.get_pixel(15, 15)[0] > 0 && sel.get_pixel(315, 215)[0] > 0, "les deux taches");
+        assert_eq!(sel.get_pixel(100, 100)[0], 0, "le fond blanc n'est pas pris");
+        // Changer la couleur en bleu, puis copier-coller.
+        app.tools.fg = [0, 0, 255, 255];
+        super::editor_view::run_selection_action(&mut app, super::editor_view::SelAction::Recolor);
+        let p = app.editor.as_ref().unwrap().doc.composite().get_pixel(15, 15).0;
+        assert!(p[2] > p[0], "teinte bleue : {p:?}");
+        super::editor_view::run_selection_action(&mut app, super::editor_view::SelAction::Copy);
+        let layers = app.editor.as_ref().unwrap().doc.layers.len();
+        super::editor_view::run_selection_action(&mut app, super::editor_view::SelAction::Paste);
+        assert_eq!(app.editor.as_ref().unwrap().doc.layers.len(), layers + 1, "collé en calque");
+        frame(&ctx, &mut app, vec![]);
+    }
+
+    /// Règle de la suite (« ultra important ») : la croix d'un onglet ferme cette image et
+    /// jamais le programme ; la barre ne change pas de document pendant le dessin.
+    #[test]
+    fn tab_close_button_never_closes_the_program() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("rusty_photo_tabs_ui_{}", std::process::id()));
+        let mut app = App::for_tests(&ctx, dir);
+        app.new_document(300, 200, false);
+        app.new_document(200, 100, false);
+        let run = |app: &mut App, events: Vec<Event>| {
+            let out = ctx.run(input(events), |ctx| {
+                let mut requested = None;
+                egui::TopBottomPanel::top("doc_tabs").show(ctx, |ui| requested = super::tabs::bar(app, ui));
+                // Le document affiché ne change pas avant la fin du dessin.
+                let before = app.editor.as_ref().map(|e| e.uid);
+                super::editor_view::show(app, ctx, 0.0);
+                assert_eq!(app.editor.as_ref().map(|e| e.uid), before);
+                if requested.is_some() {
+                    app.tab_action = requested;
+                }
+            });
+            if let Some(a) = app.tab_action.take() {
+                app.apply_tab_action(a);
+            }
+            out
+        };
+        // Repère les croix des onglets dans l'image dessinée : on clique sur la croix
+        // de chaque onglet, de droite à gauche, jusqu'au dernier.
+        for remaining in (0..2).rev() {
+            let out = run(&mut app, vec![]);
+            let _ = out;
+            let close = find_close_button(&ctx, &mut app);
+            let press = |pressed| Event::PointerButton { pos: close, button: PointerButton::Primary, pressed, modifiers: Default::default() };
+            run(&mut app, vec![Event::PointerMoved(close)]);
+            run(&mut app, vec![press(true)]);
+            run(&mut app, vec![press(false)]);
+            assert_eq!(app.tabs.len(), remaining, "un onglet fermé");
+        }
+        assert!(app.editor.is_none(), "plus d'image, programme toujours là");
+        // La page d'accueil se dessine sans plantage.
+        run(&mut app, vec![]);
+    }
+
+    /// Position de la croix du dernier onglet (arbre d'accessibilité d'egui).
+    fn find_close_button(ctx: &egui::Context, app: &mut App) -> Pos2 {
+        ctx.enable_accesskit();
+        let out = ctx.run(input(vec![]), |ctx| {
+            egui::TopBottomPanel::top("doc_tabs").show(ctx, |ui| {
+                let _ = super::tabs::bar(app, ui);
+            });
+        });
+        let update = out.platform_output.accesskit_update.expect("arbre d'accessibilité");
+        let rects: Vec<Rect> = update
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.role() == egui::accesskit::Role::Button)
+            .filter_map(|(_, n)| n.bounds().map(|b| Rect::from_min_max(Pos2::new(b.x0 as f32, b.y0 as f32), Pos2::new(b.x1 as f32, b.y1 as f32))))
+            .collect();
+        rects.iter().max_by(|a, b| a.center().x.total_cmp(&b.center().x)).expect("croix d'onglet").center()
     }
 }

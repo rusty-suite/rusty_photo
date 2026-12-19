@@ -56,6 +56,9 @@ crop_to_selection = "Crop to the selection"
 filters = "Filters"
 
 [tool]
+measure = "Measure: length and angle, in real units after calibration (R)"
+poly_lasso = "Cut lines: click each corner, double-click to close (K)"
+color_select = "Select a colour: every pixel of the clicked colour (J)"
 move = "Move (V): the active layer, or the clicked shape"
 rect_select = "Rectangle selection (M)"
 ellipse_select = "Ellipse selection"
@@ -79,6 +82,8 @@ bg_color = "Second color (fill, end of gradient)"
 swap_colors = "Swap the two colors"
 
 [opt]
+poly_lasso_help = "Click to place each corner of the cut line. Double-click, Enter or a click on the first corner closes the shape, which becomes the selection. Escape cancels."
+color_select_help = "Click a colour: every pixel of that colour in the whole image is selected, within the tolerance. Then delete it, change it, fill it, copy or cut it."
 size = "Size"
 hardness = "Hardness"
 opacity = "Opacity"
@@ -101,6 +106,7 @@ crop_help = "Draw the frame to keep."
 move_help = "Drag to move the layer; on a shapes layer, click a shape to select and move it (Del deletes it)."
 
 [layers]
+pasted = "Pasted"
 title = "Layers"
 add = "New layer"
 add_vector = "New shapes layer"
@@ -179,6 +185,7 @@ keep_ratio = "Keep proportions"
 apply = "Resize"
 
 [close]
+tab_text = "This image has unsaved changes. Save it before closing its tab? The program stays open."
 title = "Unsaved changes"
 text = "Save the project before closing?"
 save = "Save"
@@ -254,6 +261,7 @@ group_text = "Texts and comments"
 group_hidden = "Hidden elements"
 
 [matting]
+other_image = "Background removal finished for an image that is no longer displayed: nothing was changed. Run it again on the displayed image."
 button = "Remove background"
 tip = "Automatic background removal (local AI)"
 title = "Automatic background removal"
@@ -297,3 +305,37 @@ origin_faint = "very faint text in the image"
 origin_metadata = "metadata"
 origin_annotation = "annotation"
 origin_bookmark = "bookmark"
+
+[sel]
+label = "Selection:"
+copy = "Copy (Ctrl+C)"
+cut = "Cut (Ctrl+X)"
+paste = "Paste as a new layer, at the same place (Ctrl+V)"
+delete = "Delete the selected pixels (Del)"
+fill = "Fill with the main colour"
+recolor = "Change the colour to the main colour, keeping the shading"
+show = "Show the selected area (tinted)"
+copied = "Selection copied"
+
+[tabs]
+untitled = "Untitled"
+close = "Close this image (the program stays open, Ctrl+W)"
+
+[gen]
+title = "Possible AI generator"
+none = "No pattern of a known generator found"
+strong = "strong lead (named in the file)"
+medium = "medium lead"
+weak = "weak lead"
+reason_metadata = "Metadata: « {text} »"
+reason_size = "Size {w} × {h} px: a native size of this generator"
+reason_grid64 = "Both sides are multiples of 64 px, usual for diffusion models"
+reason_vae = "Regular 8-pixel grid in the details (ratio {ratio}): decoder of latent diffusion models"
+caveat = "Leads, not proof: a photo can have these sizes, and metadata can be removed or forged."
+
+[measure]
+help = "Draw a line on the image to measure it. To get real sizes, first draw it along an object of known size (a ruler, a door, a sheet of paper), then enter its length."
+reference = "This line measures"
+calibrate = "Use as reference"
+reset = "Forget the scale"
+caveat = "The scale is right only in the plane of the reference object: something closer, farther or seen at an angle is measured wrong."

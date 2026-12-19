@@ -22,7 +22,8 @@ pub struct MattingState {
     pub open: bool,
     progress: Arc<AtomicU64>,
     download_rx: Option<Receiver<Result<(), String>>>,
-    run_rx: Option<(Output, Receiver<Result<image::GrayImage, String>>)>,
+    /// Calcul en cours : ce que devient le masque, document concerné (`Editor::uid`), résultat.
+    run_rx: Option<(Output, u64, Receiver<Result<image::GrayImage, String>>)>,
 }
 
 pub fn poll(app: &mut App, ctx: &egui::Context) {
@@ -37,10 +38,14 @@ pub fn poll(app: &mut App, ctx: &egui::Context) {
             }
         }
     }
-    if let Some(r) = app.matting.run_rx.as_ref().and_then(|(_, rx)| rx.try_recv().ok()) {
-        let out = app.matting.run_rx.take().map(|(o, _)| o).unwrap_or(Output::Layer);
+    if let Some(r) = app.matting.run_rx.as_ref().and_then(|(_, _, rx)| rx.try_recv().ok()) {
+        let (out, uid) = app.matting.run_rx.take().map(|(o, u, _)| (o, u)).unwrap_or((Output::Layer, 0));
         match r {
-            Ok(mask) => apply(app, mask, out),
+            // Résultat pour l'image affichée seulement (un autre onglet a pu être choisi).
+            Ok(mask) if app.editor.as_ref().is_some_and(|e| e.uid == uid) => apply(app, mask, out),
+            Ok(_) => {
+                app.toasts.push(Tone::Warning, app.lang.t("matting.other_image"), String::new());
+            }
             Err(e) => {
                 app.toasts.push(Tone::Error, app.lang.t("matting.failed"), e);
             }
@@ -91,6 +96,7 @@ fn apply(app: &mut App, mask: image::GrayImage, out: Output) {
 
 fn start_run(app: &mut App, out: Output) {
     let Some(ed) = app.editor.as_ref() else { return };
+    let uid = ed.uid;
     let Some(l) = ed.active_layer() else { return };
     let img = l.render((ed.doc.width, ed.doc.height)).as_ref().clone();
     let path = matting::model_path(&app.work_dir, &U2NETP);
@@ -99,7 +105,7 @@ fn start_run(app: &mut App, out: Output) {
         let r = matting::Matter::load(&path, &U2NETP).and_then(|m| m.mask(&img));
         let _ = tx.send(r);
     });
-    app.matting.run_rx = Some((out, rx));
+    app.matting.run_rx = Some((out, uid, rx));
 }
 
 pub fn window(app: &mut App, ctx: &egui::Context) {

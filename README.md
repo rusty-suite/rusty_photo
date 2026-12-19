@@ -29,6 +29,14 @@ injections de prompt).
   le fond transparent, en calque détouré ou en sélection à affiner. Le modèle (4,6 Mo) est
   téléchargé une fois, à la première utilisation, empreinte SHA-256 vérifiée ; tout se
   passe sur le PC, l'image n'est envoyée nulle part.
+- **Plusieurs images ouvertes**, une par onglet (historique, vue et sélection propres) ;
+  fermer un onglet ne ferme jamais le programme.
+- **Sélections** : rectangle, ellipse, lasso, lignes de découpe (un clic par angle),
+  baguette magique, sélection d'une couleur dans toute l'image ; copier, couper, coller,
+  supprimer, remplir, changer la couleur en gardant les ombres. La zone sélectionnée
+  reste teintée et visible jusqu'à « Désélectionner ».
+- **Mesure** : longueur et angle d'une ligne, en unité réelle après étalonnage sur un
+  objet de taille connue.
 - **Investigation** :
   - métadonnées EXIF (appareil, réglages), position GPS, XMP, IPTC, profil de couleur,
     commentaires, textes PNG ;
@@ -48,7 +56,8 @@ injections de prompt).
     JPEG et type de tables (logiciel courant ou appareil/logiciel précis), test
     statistique de données cachées dans les bits de poids faible, pixels transparents
     qui gardent une couleur, miniature EXIF comparée à l'image, empreinte perceptuelle
-    (pour retrouver d'autres copies).
+    (pour retrouver d'autres copies), générateur d'IA possible (métadonnées, tailles
+    natives, grille de 8 pixels des modèles de diffusion latente).
   Un filigrane invisible du type SynthID ne se décode pas sans la clé de son éditeur :
   l'investigation montre des indices, pas des preuves.
 - 7 langues (EN, FR, DE, IT, CH-fr, CH-de, CH-it), interface Rusty Suite, mise à jour

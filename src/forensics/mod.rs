@@ -5,8 +5,10 @@
 //!   détails pâles, sous la transparence, contours) ;
 //! - `stats` : qualité JPEG, stéganographie des bits de poids faible, empreinte perceptuelle ;
 //! - `patterns` : zones copiées-collées et codes QR ;
+//! - `generator` : générateur d'IA probable (métadonnées, taille native, grille de 8 px) ;
 //! - `injection` : injections de prompt (texte de l'image et des métadonnées).
 
+pub mod generator;
 pub mod injection;
 pub mod metadata;
 pub mod patterns;

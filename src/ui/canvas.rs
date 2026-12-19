@@ -25,7 +25,12 @@ enum Gesture {
     Pan { start: Pos2, orig: Vec2 },
     Pencil(Vec<(f32, f32)>),
     Polyline(Vec<(f32, f32)>),
+    /// Lignes de découpe en cours (angles posés un par un).
+    PolyLasso(Vec<(f32, f32)>),
 }
+
+/// Distance (pixels d'écran) sous laquelle un clic sur le premier angle ferme la découpe.
+const CLOSE_RADIUS: f32 = 8.0;
 
 pub struct CanvasState {
     pub zoom: f32,
@@ -37,15 +42,20 @@ pub struct CanvasState {
     gesture: Option<Gesture>,
     /// Contour de la sélection (cache) : révision et points.
     outline: (u64, Vec<(u32, u32)>),
+    /// Zone sélectionnée teintée (cache) : masque dont elle vient et sa texture.
+    selection_tint: Option<(GrayImage, egui::TextureHandle)>,
     /// Forme sélectionnée du calque vectoriel actif.
     pub selected_shape: Option<usize>,
     /// Position du pointeur sur l'image (barre d'état).
     pub pointer: Option<(i32, i32)>,
+    /// Dernière ligne mesurée (coordonnées de l'image) et échelle de cette image.
+    pub measure: Option<((f32, f32), (f32, f32))>,
+    pub scale: Option<crate::measure::Scale>,
 }
 
 impl Default for CanvasState {
     fn default() -> Self {
-        CanvasState { zoom: 1.0, pan: Vec2::ZERO, fit: true, texture: None, tex_rev: 0, gesture: None, outline: (0, vec![]), selected_shape: None, pointer: None }
+        CanvasState { zoom: 1.0, pan: Vec2::ZERO, fit: true, texture: None, tex_rev: 0, gesture: None, outline: (0, vec![]), selection_tint: None, selected_shape: None, pointer: None, measure: None, scale: None }
     }
 }
 
@@ -58,6 +68,15 @@ impl CanvasState {
     pub fn polyline_active(&self) -> bool {
         matches!(self.gesture, Some(Gesture::Polyline(_)))
     }
+}
+
+/// Teinte de la zone sélectionnée : la sélection reste visible tant qu'on ne la retire pas
+/// (Ctrl+D, Échap sans geste en cours, ou « Désélectionner »), même en changeant d'outil.
+fn selection_tint(ctx: &egui::Context, mask: &GrayImage) -> egui::TextureHandle {
+    let (r, g, b) = (tk::ACCENT_TEAL.r(), tk::ACCENT_TEAL.g(), tk::ACCENT_TEAL.b());
+    let rgba: Vec<u8> = mask.pixels().flat_map(|m| [r, g, b, (m[0] as u32 * 70 / 255) as u8]).collect();
+    let img = egui::ColorImage::from_rgba_unmultiplied([mask.width() as usize, mask.height() as usize], &rgba);
+    ctx.load_texture("rusty_photo_selection", img, egui::TextureOptions::NEAREST)
 }
 
 /// Damier sous les zones transparentes.
@@ -229,6 +248,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     }
     painter.rect_stroke(doc_rect, 0.0, Stroke::new(1.0, tk::BORDER), egui::StrokeKind::Outside);
 
+    // Zone sélectionnée teintée (recalculée seulement si le masque change).
+    match ed.selection.as_ref() {
+        Some(mask) if app.tools.show_selection => {
+            if app.canvas.selection_tint.as_ref().is_none_or(|(m, _)| m != mask) {
+                app.canvas.selection_tint = Some((mask.clone(), selection_tint(ui.ctx(), mask)));
+            }
+            if let Some((_, tex)) = &app.canvas.selection_tint {
+                painter.image(tex.id(), doc_rect, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+            }
+        }
+        _ => app.canvas.selection_tint = None,
+    }
     // Contour de la sélection (« fourmis »), recalculé quand elle change.
     if let Some(mask) = ed.selection.as_ref() {
         if app.canvas.outline.0 != ed.revision {
@@ -243,6 +274,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             let _ = k;
         }
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(120));
+    }
+    // Dernière mesure, gardée à l'écran tant que l'outil Mesure est choisi.
+    if let (Tool::Measure, Some((a, b)), None) = (app.tools.tool, app.canvas.measure, app.canvas.gesture.as_ref()) {
+        let text = crate::measure::label(a, b, app.canvas.scale, app.tools.measure_unit);
+        measure_line(&painter, to_screen(a.0, a.1), to_screen(b.0, b.1), &text);
     }
     // Cadre de la forme sélectionnée (outil Déplacer, calque vectoriel).
     if let (Some(i), Some(l)) = (app.canvas.selected_shape, ed.active_layer()) {
@@ -300,6 +336,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                     Tool::Line | Tool::Gradient => {
                         painter.line_segment([a, p], preview);
                     }
+                    Tool::Measure => {
+                        let text = crate::measure::label(*start, to_doc(p), app.canvas.scale, app.tools.measure_unit);
+                        measure_line(&painter, a, p, &text);
+                    }
                     _ => {
                         painter.rect_stroke(r, 0.0, preview, egui::StrokeKind::Middle);
                     }
@@ -314,6 +354,18 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 line.push(p);
                 painter.add(egui::Shape::line(line, preview));
             }
+            Gesture::PolyLasso(pts) => {
+                let mut line: Vec<Pos2> = pts.iter().map(|q| to_screen(q.0, q.1)).collect();
+                line.push(p);
+                painter.add(egui::Shape::line(line, Stroke::new(1.5, tk::WARNING)));
+                // Premier angle entouré : cliquer dessus ferme la découpe.
+                if let Some(f) = pts.first() {
+                    painter.circle_stroke(to_screen(f.0, f.1), CLOSE_RADIUS, Stroke::new(1.5, tk::WARNING));
+                }
+                for q in pts {
+                    painter.circle_filled(to_screen(q.0, q.1), 3.0, tk::WARNING);
+                }
+            }
             _ => {}
         }
     }
@@ -321,6 +373,32 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     if resp.drag_stopped() || (resp.clicked() && !matches!(app.canvas.gesture, Some(Gesture::Polyline(_)))) || double {
         if let Some(p) = pointer {
             finish(app, to_doc(p), double);
+        }
+    }
+    // Lignes de découpe : chaque clic pose un angle ; double-clic, clic sur le premier
+    // angle ou Entrée ferment la forme, qui devient la sélection.
+    if tool == Tool::PolyLasso && (resp.clicked() || double) && !(space || middle) {
+        if let Some(p) = pointer {
+            let d = to_doc(p);
+            let first_near = |pts: &[(f32, f32)]| pts.len() >= 3 && pts.first().is_some_and(|f| to_screen(f.0, f.1).distance(p) <= CLOSE_RADIUS);
+            // egui signale un double-clic pour deux clics rapides même éloignés : il ne
+            // ferme la découpe que s'il tombe sur le dernier angle posé.
+            let double_here = |pts: &[(f32, f32)]| double && pts.last().is_some_and(|l| to_screen(l.0, l.1).distance(p) <= CLOSE_RADIUS);
+            match app.canvas.gesture.take() {
+                Some(Gesture::PolyLasso(pts)) if double_here(&pts) || first_near(&pts) => close_cut_lines(app, pts),
+                Some(Gesture::PolyLasso(mut pts)) => {
+                    pts.push(d);
+                    app.canvas.gesture = Some(Gesture::PolyLasso(pts));
+                }
+                other => app.canvas.gesture = other.or(Some(Gesture::PolyLasso(vec![d]))),
+            }
+        }
+    }
+    if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if let Some(Gesture::PolyLasso(_)) = app.canvas.gesture {
+            if let Some(Gesture::PolyLasso(pts)) = app.canvas.gesture.take() {
+                close_cut_lines(app, pts);
+            }
         }
     }
     // Entrée termine la ligne brisée ; Échap annule le geste.
@@ -331,8 +409,37 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             }
         }
     }
+    // Échap : annule le geste en cours, sinon retire la sélection.
     if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-        app.canvas.gesture = None;
+        if app.canvas.gesture.take().is_none() {
+            if let Some(ed) = app.editor.as_mut().filter(|e| e.selection.is_some()) {
+                ed.selection = None;
+                ed.revision += 1;
+            }
+        }
+    }
+}
+
+/// Ligne de mesure : trait, extrémités et longueur écrite au milieu sur un fond lisible.
+fn measure_line(painter: &egui::Painter, a: Pos2, b: Pos2, text: &str) {
+    let stroke = Stroke::new(2.0, tk::WARNING);
+    painter.line_segment([a, b], stroke);
+    for p in [a, b] {
+        painter.circle_filled(p, 3.5, tk::WARNING);
+    }
+    let galley = painter.layout_no_wrap(text.to_string(), egui::FontId::proportional(13.0), tk::TEXT_PRIMARY);
+    let at = a.lerp(b, 0.5) + Vec2::new(8.0, -8.0 - galley.size().y);
+    painter.rect_filled(Rect::from_min_size(at, galley.size()).expand(4.0), 4.0, tk::BG_WINDOW);
+    painter.galley(at, galley, tk::TEXT_PRIMARY);
+}
+
+/// Forme des lignes de découpe fermée : elle devient la sélection (selon le mode choisi).
+fn close_cut_lines(app: &mut App, mut pts: Vec<(f32, f32)>) {
+    pts.dedup();
+    let Some(ed) = app.editor.as_ref() else { return };
+    if pts.len() >= 3 {
+        let (w, h) = (ed.doc.width, ed.doc.height);
+        apply_selection(app, crate::selection::polygon(w, h, &pts));
     }
 }
 
@@ -392,7 +499,8 @@ fn start(app: &mut App, tool: Tool, d: (f32, f32), screen: Pos2) {
             Some(Gesture::Polyline(pts)) => pts.push(d),
             _ => app.canvas.gesture = Some(Gesture::Polyline(vec![d])),
         },
-        Tool::Wand | Tool::Fill | Tool::Picker | Tool::Text => {}
+        // Lignes de découpe : gérées au clic (voir `show`), jamais par un cadre tiré.
+        Tool::Wand | Tool::ColorSelect | Tool::PolyLasso | Tool::Fill | Tool::Picker | Tool::Text => {}
         _ => app.canvas.gesture = Some(Gesture::Drag { start: d }),
     }
 }
@@ -460,11 +568,8 @@ fn finish(app: &mut App, d: (f32, f32), double: bool) {
             let (x0, y0, x1, y1) = (start.0.min(d.0), start.1.min(d.1), start.0.max(d.0), start.1.max(d.1));
             let tiny = (x1 - x0) < 2.0 && (y1 - y0) < 2.0;
             match t {
-                Tool::RectSelect if tiny => {
-                    ed.selection = None;
-                    ed.revision += 1;
-                }
-                Tool::RectSelect => apply_selection(app, crate::selection::rect(w, h, x0, y0, x1, y1)),
+                // Simple clic : la sélection reste (on la retire avec Ctrl+D ou Échap).
+                Tool::RectSelect if !tiny => apply_selection(app, crate::selection::rect(w, h, x0, y0, x1, y1)),
                 Tool::EllipseSelect if !tiny => apply_selection(app, crate::selection::ellipse(w, h, x0, y0, x1, y1)),
                 Tool::Crop if !tiny => {
                     ed.crop(x0.max(0.0) as u32, y0.max(0.0) as u32, (x1.min(w as f32) - x0.max(0.0)) as u32, (y1.min(h as f32) - y0.max(0.0)) as u32);
@@ -483,6 +588,7 @@ fn finish(app: &mut App, d: (f32, f32), double: bool) {
                         }
                     }
                 }
+                Tool::Measure if !tiny => app.canvas.measure = Some((start, d)),
                 Tool::Rect if !tiny => add_shape(app, Shape::new(ShapeKind::Rect { w: x1 - x0, h: y1 - y0, radius: app.tools.corner_radius }, x0, y0)),
                 Tool::Ellipse if !tiny => add_shape(app, Shape::new(ShapeKind::Ellipse { w: x1 - x0, h: y1 - y0 }, x0, y0)),
                 Tool::Line if !tiny => add_shape(app, Shape::new(ShapeKind::Line { dx: d.0 - start.0, dy: d.1 - start.1 }, start.0, start.1)),
@@ -496,12 +602,15 @@ fn finish(app: &mut App, d: (f32, f32), double: bool) {
                 add_shape(app, s);
             }
         }
-        (None, Tool::Wand) => {
+        (None, Tool::Wand | Tool::ColorSelect) => {
             let img = ed.doc.composite();
+            // Sélection de couleur : la même couleur partout, pas seulement la zone touchée.
+            let contiguous = tool == Tool::Wand && app.tools.contiguous;
             if d.0 >= 0.0 && d.1 >= 0.0 && (d.0 as u32) < w && (d.1 as u32) < h {
-                apply_selection(app, crate::selection::magic_wand(&img, d.0 as u32, d.1 as u32, app.tools.tolerance, app.tools.contiguous));
+                apply_selection(app, crate::selection::magic_wand(&img, d.0 as u32, d.1 as u32, app.tools.tolerance, contiguous));
             }
         }
+        (Some(Gesture::PolyLasso(pts)), _) => app.canvas.gesture = Some(Gesture::PolyLasso(pts)),
         (None, Tool::Fill) => {
             let (color, tol) = (app.tools.fg, app.tools.tolerance);
             ed.record();

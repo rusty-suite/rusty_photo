@@ -14,6 +14,15 @@ use std::sync::Arc;
 /// Étapes d'annulation gardées au plus.
 const HISTORY: usize = 60;
 
+/// Pixels copiés (Copier / Couper) : l'image recadrée sur la sélection et sa position
+/// sur la toile, pour être collée au même endroit.
+#[derive(Clone)]
+pub struct Clip {
+    pub image: RgbaImage,
+    pub x: i32,
+    pub y: i32,
+}
+
 #[derive(Clone)]
 struct Snapshot {
     width: u32,
@@ -22,7 +31,12 @@ struct Snapshot {
     active: Option<LayerId>,
 }
 
+/// Numéros uniques des documents ouverts (un calcul en arrière-plan sait à qui il revient).
+static NEXT_UID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 pub struct Editor {
+    /// Identifiant unique du document pendant la session.
+    pub uid: u64,
     pub doc: Document,
     /// Fichier d'origine ou dernier enregistrement (projet ou image).
     pub path: Option<PathBuf>,
@@ -39,7 +53,8 @@ pub struct Editor {
 impl Editor {
     pub fn new(doc: Document, path: Option<PathBuf>) -> Editor {
         let active = doc.layers.last().map(|l| l.id);
-        Editor { doc, path, dirty: false, active, selection: None, undo: vec![], redo: vec![], revision: 1 }
+        let uid = NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Editor { uid, doc, path, dirty: false, active, selection: None, undo: vec![], redo: vec![], revision: 1 }
     }
 
     fn snapshot(&self) -> Snapshot {
@@ -327,8 +342,9 @@ impl Editor {
         self.selection = None;
     }
 
-    /// Supprime les pixels sélectionnés du calque actif (rendus transparents).
-    pub fn clear_selection_pixels(&mut self) -> bool {
+    /// Applique `f(pixel, couverture 0 à 255)` aux pixels du calque actif couverts par la
+    /// sélection (le calque devient une image si besoin ; une étape d'annulation est créée).
+    fn edit_selected(&mut self, f: impl Fn(&mut image::Rgba<u8>, u32)) -> bool {
         let Some(i) = self.active_index() else { return false };
         let Some(mask) = self.selection.clone() else { return false };
         self.record();
@@ -340,30 +356,94 @@ impl Editor {
             let (cx, cy) = (x as i32 + lx, y as i32 + ly);
             if cx >= 0 && cy >= 0 && (cx as u32) < mask.width() && (cy as u32) < mask.height() {
                 let m = mask.get_pixel(cx as u32, cy as u32)[0] as u32;
-                p[3] = ((p[3] as u32 * (255 - m)) / 255) as u8;
+                if m > 0 {
+                    f(p, m);
+                }
             }
         }
         true
     }
 
-    /// Copie de la sélection du calque actif en nouveau calque (« copier-coller » sur place).
-    pub fn selection_to_layer(&mut self, name: &str) -> bool {
-        let Some(i) = self.active_index() else { return false };
-        let Some(mask) = self.selection.clone() else { return false };
+    /// Supprime les pixels sélectionnés du calque actif (rendus transparents).
+    pub fn clear_selection_pixels(&mut self) -> bool {
+        self.edit_selected(|p, m| p[3] = ((p[3] as u32 * (255 - m)) / 255) as u8)
+    }
+
+    /// Remplit la sélection d'une couleur (posée par-dessus, bords adoucis respectés).
+    pub fn fill_selection(&mut self, color: [u8; 4]) -> bool {
+        self.edit_selected(|p, m| {
+            let a = m as f32 / 255.0 * color[3] as f32 / 255.0;
+            let pa = p[3] as f32 / 255.0;
+            let out_a = a + pa * (1.0 - a);
+            if out_a > 0.0 {
+                for k in 0..3 {
+                    p[k] = ((color[k] as f32 * a + p[k] as f32 * pa * (1.0 - a)) / out_a).round() as u8;
+                }
+            }
+            p[3] = (out_a * 255.0).round() as u8;
+        })
+    }
+
+    /// Change la couleur de la sélection en gardant ses ombres et ses lumières : le blanc
+    /// reste blanc, le noir reste noir, les tons moyens prennent la nouvelle couleur.
+    pub fn recolor_selection(&mut self, color: [u8; 4]) -> bool {
+        self.edit_selected(|p, m| {
+            let l = crate::filters::luma(p[0] as f32, p[1] as f32, p[2] as f32) / 255.0;
+            let k = m as f32 / 255.0;
+            for c in 0..3 {
+                let target = if l < 0.5 { color[c] as f32 * 2.0 * l } else { color[c] as f32 + (255.0 - color[c] as f32) * (2.0 * l - 1.0) };
+                p[c] = (p[c] as f32 * (1.0 - k) + target * k).round().clamp(0.0, 255.0) as u8;
+            }
+        })
+    }
+
+    /// Copie les pixels sélectionnés du calque actif, recadrés sur la sélection.
+    pub fn copy_selection(&self) -> Option<Clip> {
+        let i = self.active_index()?;
+        let mask = self.selection.as_ref()?;
+        let (bx, by, bw, bh) = crate::selection::bounds(mask)?;
         let l = &self.doc.layers[i];
         let src = l.render((self.doc.width, self.doc.height));
-        let (lx, ly) = (l.x, l.y);
-        let mut out = RgbaImage::new(self.doc.width, self.doc.height);
-        for (x, y, p) in out.enumerate_pixels_mut() {
-            let (sx, sy) = (x as i32 - lx, y as i32 - ly);
+        let image = RgbaImage::from_fn(bw, bh, |x, y| {
+            let (cx, cy) = (bx + x, by + y);
+            let (sx, sy) = (cx as i32 - l.x, cy as i32 - l.y);
             if sx >= 0 && sy >= 0 && (sx as u32) < src.width() && (sy as u32) < src.height() {
                 let s = src.get_pixel(sx as u32, sy as u32);
-                let m = mask.get_pixel(x, y)[0] as u32;
-                *p = image::Rgba([s[0], s[1], s[2], ((s[3] as u32 * m) / 255) as u8]);
+                let m = mask.get_pixel(cx, cy)[0] as u32;
+                image::Rgba([s[0], s[1], s[2], ((s[3] as u32 * m) / 255) as u8])
+            } else {
+                image::Rgba([0, 0, 0, 0])
             }
+        });
+        Some(Clip { image, x: bx as i32, y: by as i32 })
+    }
+
+    /// Copie puis supprime les pixels sélectionnés.
+    pub fn cut_selection(&mut self) -> Option<Clip> {
+        let clip = self.copy_selection()?;
+        self.clear_selection_pixels();
+        Some(clip)
+    }
+
+    /// Colle en nouveau calque, à l'endroit d'origine (déplaçable ensuite avec l'outil
+    /// Déplacer). La sélection est retirée : le calque collé se travaille tel quel.
+    pub fn paste(&mut self, clip: &Clip, name: &str) {
+        let mut layer = Layer::raster(name, clip.image.clone());
+        layer.x = clip.x;
+        layer.y = clip.y;
+        self.selection = None;
+        self.add_layer(layer);
+    }
+
+    /// Copie de la sélection du calque actif en nouveau calque (« copier-coller » sur place).
+    pub fn selection_to_layer(&mut self, name: &str) -> bool {
+        match self.copy_selection() {
+            Some(clip) => {
+                self.paste(&clip, name);
+                true
+            }
+            None => false,
         }
-        self.add_layer(Layer::raster(name, out));
-        true
     }
 }
 
@@ -467,10 +547,42 @@ mod tests {
         e.selection = Some(crate::selection::rect(20, 10, 0.0, 0.0, 5.0, 5.0));
         assert!(e.selection_to_layer("Copie"));
         let Content::Raster(img) = &e.doc.layers[1].content else { panic!() };
-        assert_eq!((img.get_pixel(1, 1)[3], img.get_pixel(10, 1)[3]), (255, 0));
+        assert_eq!(img.dimensions(), (5, 5), "recadrée sur la sélection");
+        assert_eq!((e.doc.layers[1].x, e.doc.layers[1].y), (0, 0), "à l'endroit d'origine");
+        assert_eq!(img.get_pixel(1, 1)[3], 255);
+        e.selection = Some(crate::selection::rect(20, 10, 0.0, 0.0, 5.0, 5.0));
         e.active = Some(e.doc.layers[0].id);
         assert!(e.clear_selection_pixels());
         let Content::Raster(base) = &e.doc.layers[0].content else { panic!() };
         assert_eq!((base.get_pixel(1, 1)[3], base.get_pixel(10, 1)[3]), (0, 255));
+    }
+
+    #[test]
+    fn cut_paste_fill_and_recolor() {
+        let mut e = editor();
+        // Carré gris foncé dans un fond blanc.
+        if let Some(img) = e.doc.layers[0].pixels_mut() {
+            for y in 2..6 {
+                for x in 2..6 {
+                    img.put_pixel(x, y, Rgba([60, 60, 60, 255]));
+                }
+            }
+        }
+        e.selection = Some(crate::selection::rect(20, 10, 2.0, 2.0, 6.0, 6.0));
+        let clip = e.cut_selection().expect("couper");
+        assert_eq!((clip.x, clip.y, clip.image.dimensions()), (2, 2, (4, 4)));
+        assert_eq!(e.doc.composite().get_pixel(3, 3)[3], 0, "coupé");
+        e.paste(&clip, "Collé");
+        assert_eq!(e.doc.composite().get_pixel(3, 3).0, [60, 60, 60, 255], "recollé au même endroit");
+        assert!(e.selection.is_none());
+        // Remplissage et changement de couleur sur le calque collé.
+        e.selection = Some(crate::selection::rect(20, 10, 2.0, 2.0, 4.0, 6.0));
+        assert!(e.fill_selection([0, 0, 255, 255]));
+        assert_eq!(e.doc.composite().get_pixel(2, 3).0, [0, 0, 255, 255]);
+        e.selection = Some(crate::selection::rect(20, 10, 4.0, 2.0, 6.0, 6.0));
+        assert!(e.recolor_selection([255, 0, 0, 255]));
+        let p = e.doc.composite().get_pixel(5, 3).0;
+        assert!(p[0] > p[1] + 40 && p[0] < 200, "teinte rouge sombre (ombre gardée) : {p:?}");
+        assert!(e.undo(), "annulable");
     }
 }
