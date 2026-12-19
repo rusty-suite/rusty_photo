@@ -9,6 +9,7 @@
 //!   coupures, régularité du rythme).
 
 pub mod analysis;
+pub mod ffmpeg;
 pub mod magnify;
 
 use image::{AnimationDecoder, RgbaImage};
