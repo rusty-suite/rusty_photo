@@ -37,6 +37,12 @@ injections de prompt).
   reste teintée et visible jusqu'à « Désélectionner ».
 - **Mesure** : longueur et angle d'une ligne, en unité réelle après étalonnage sur un
   objet de taille connue.
+- **Vidéos et images animées** (GIF, APNG, WebP, MP4, MOV, AVI, MKV, WebM…) : éditeur
+  vidéo (découpe, vitesse, export GIF ou PNG), enquête vidéo (images répétées, coupures,
+  bruit, carte du mouvement) et **Révélateur** qui amplifie les mouvements et couleurs
+  invisibles à l'œil (vibrations, respiration, pouls). Les vidéos sont lues par les
+  bibliothèques FFmpeg (LGPL), téléchargées une fois avec accord, sans programme lancé.
+- **Ouvrir avec Rusty Photo** depuis l'explorateur, ou programme par défaut.
 - **Investigation** :
   - métadonnées EXIF (appareil, réglages), position GPS, XMP, IPTC, profil de couleur,
     commentaires, textes PNG ;

@@ -150,6 +150,54 @@ pub fn color_swatch(ui: &mut egui::Ui, color: &mut [u8; 4], tip: &str) {
     }
 }
 
+/// Couleur précise : carré (sélecteur), valeurs R, V, B, opacité, et code `#RRGGBB`
+/// (ou `#RRGGBBAA`) qu'on peut taper ou coller.
+pub fn color_fields(ui: &mut egui::Ui, id: &str, color: &mut [u8; 4], tip: &str) {
+    color_swatch(ui, color, tip);
+    for (k, name) in ["R", "G", "B", "A"].iter().enumerate() {
+        ui.add(egui::DragValue::new(&mut color[k]).range(0..=255).prefix(format!("{name} ")).speed(1.0));
+    }
+    // Texte du code gardé pendant la saisie ; appliqué dès qu'il est valide.
+    let key = egui::Id::new(("hex_color", id));
+    let current = to_hex(*color);
+    let mut text = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_else(|| current.clone());
+    let edit = ui.add(egui::TextEdit::singleline(&mut text).desired_width(78.0).font(egui::TextStyle::Monospace));
+    if edit.changed() {
+        if let Some(c) = parse_hex(&text) {
+            *color = c;
+        }
+    }
+    if edit.has_focus() {
+        ui.data_mut(|d| d.insert_temp(key, text));
+    } else {
+        ui.data_mut(|d| d.remove::<String>(key));
+    }
+}
+
+/// `#RRGGBB` (opacité ajoutée seulement si la couleur est transparente).
+pub fn to_hex(c: [u8; 4]) -> String {
+    if c[3] == 255 {
+        format!("#{:02X}{:02X}{:02X}", c[0], c[1], c[2])
+    } else {
+        format!("#{:02X}{:02X}{:02X}{:02X}", c[0], c[1], c[2], c[3])
+    }
+}
+
+/// Lit `#RGB`, `#RRGGBB` ou `#RRGGBBAA` (le `#` est facultatif).
+pub fn parse_hex(s: &str) -> Option<[u8; 4]> {
+    let h = s.trim().trim_start_matches('#');
+    let byte = |i: usize| u8::from_str_radix(h.get(i..i + 2)?, 16).ok();
+    match h.len() {
+        3 => {
+            let d = |i: usize| u8::from_str_radix(h.get(i..i + 1)?, 16).ok().map(|v| v * 17);
+            Some([d(0)?, d(1)?, d(2)?, 255])
+        }
+        6 => Some([byte(0)?, byte(2)?, byte(4)?, 255]),
+        8 => Some([byte(0)?, byte(2)?, byte(4)?, byte(6)?]),
+        _ => None,
+    }
+}
+
 /// Barre d'options de l'outil actif.
 pub fn options(app: &mut App, ui: &mut egui::Ui) {
     let lang = app.lang.clone();
@@ -160,14 +208,32 @@ pub fn options(app: &mut App, ui: &mut egui::Ui) {
     ui.horizontal_wrapped(|ui| {
         match t.tool {
             Tool::Brush | Tool::Eraser => {
+                if t.tool == Tool::Brush {
+                    label(ui, "opt.color");
+                    color_fields(ui, "fg", &mut t.fg, &lang.t("tool.fg_color"));
+                }
                 label(ui, "opt.size");
+                // Curseur et valeur tapée (pixels), du plus fin au plus gros.
                 ui.add(egui::Slider::new(&mut t.brush.size, 1.0..=400.0).logarithmic(true).suffix(" px"));
                 label(ui, "opt.hardness");
                 ui.add(egui::Slider::new(&mut t.brush.hardness, 0.0..=1.0));
                 label(ui, "opt.opacity");
                 ui.add(egui::Slider::new(&mut t.brush.opacity, 0.01..=1.0));
             }
-            Tool::Fill | Tool::Wand => {
+            Tool::Fill | Tool::Gradient | Tool::Text => {
+                label(ui, "opt.color");
+                color_fields(ui, "fg", &mut t.fg, &lang.t("tool.fg_color"));
+                if t.tool == Tool::Gradient {
+                    label(ui, "opt.color2");
+                    color_fields(ui, "bg", &mut t.bg, &lang.t("tool.bg_color"));
+                }
+                if t.tool == Tool::Fill {
+                    label(ui, "opt.tolerance");
+                    ui.add(egui::Slider::new(&mut t.tolerance, 0..=255));
+                    ui.checkbox(&mut t.contiguous, Text::Label.rich(lang.t("opt.contiguous")));
+                }
+            }
+            Tool::Wand => {
                 label(ui, "opt.tolerance");
                 ui.add(egui::Slider::new(&mut t.tolerance, 0..=255));
                 ui.checkbox(&mut t.contiguous, Text::Label.rich(lang.t("opt.contiguous")));
@@ -188,6 +254,12 @@ pub fn options(app: &mut App, ui: &mut egui::Ui) {
             ui.add(egui::Slider::new(&mut t.feather, 0.0..=50.0).suffix(" px"));
         }
         if matches!(t.tool, Tool::Rect | Tool::Ellipse | Tool::Line | Tool::Pencil | Tool::Polyline) {
+            label(ui, "opt.stroke_color");
+            color_fields(ui, "fg", &mut t.fg, &lang.t("tool.fg_color"));
+            if t.tool != Tool::Line {
+                label(ui, "opt.fill_color");
+                color_fields(ui, "bg", &mut t.bg, &lang.t("tool.bg_color"));
+            }
             if t.tool != Tool::Line {
                 ui.checkbox(&mut t.shape_fill, Text::Label.rich(lang.t("opt.fill")));
             }
@@ -222,4 +294,21 @@ pub fn options(app: &mut App, ui: &mut egui::Ui) {
             ui.label(Text::Caption.rich(lang.t("opt.move_help")).color(tk::TEXT_MUTED));
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_colours() {
+        assert_eq!(parse_hex("#FF8000"), Some([255, 128, 0, 255]));
+        assert_eq!(parse_hex("ff800080"), Some([255, 128, 0, 128]));
+        assert_eq!(parse_hex("#f80"), Some([255, 136, 0, 255]));
+        assert_eq!(parse_hex("#12345"), None);
+        assert_eq!(parse_hex("#GG0000"), None);
+        assert_eq!(to_hex([255, 128, 0, 255]), "#FF8000");
+        assert_eq!(to_hex([255, 128, 0, 128]), "#FF800080");
+        assert_eq!(parse_hex(&to_hex([1, 2, 3, 4])), Some([1, 2, 3, 4]));
+    }
 }

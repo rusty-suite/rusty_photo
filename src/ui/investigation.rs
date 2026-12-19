@@ -35,6 +35,11 @@ pub struct Deep {
     pub phash: u64,
     /// Générateurs d'IA possibles, du plus probable au moins probable.
     pub generators: Vec<crate::forensics::generator::Guess>,
+    /// Bruit : niveau habituel (0 à 1) et part des zones au grain différent.
+    pub noise_level: f32,
+    pub noise_irregular: f32,
+    /// Motifs répétés les plus marqués.
+    pub patterns: Vec<crate::forensics::noise::Pattern>,
 }
 
 #[derive(Default)]
@@ -74,8 +79,12 @@ fn start_deep(app: &mut App) {
         let scan = crate::forensics::injection::scan(&img, &texts);
         let phash = stats::dhash(&img);
         let is_jpeg = bytes.as_deref().is_some_and(|b| b.starts_with(&[0xFF, 0xD8]));
+        let noise = crate::forensics::noise::grid(&img);
         let deep = Deep {
             generators: crate::forensics::generator::guess(&img, &texts, is_jpeg),
+            noise_level: noise.median(),
+            noise_irregular: noise.irregular_share(),
+            patterns: crate::forensics::noise::patterns(&img, 6, 4.0),
             jpeg: bytes.as_deref().and_then(|b| stats::jpeg_quality(b)),
             lsb: stats::lsb_embedding(&img),
             alpha_hidden: crate::forensics::views::hidden_under_alpha(&img),
@@ -200,6 +209,26 @@ fn summary(app: &mut App, ui: &mut egui::Ui) {
 /// avec bandes noires reste en dessous ; un recadrage ou une retouche visible le dépasse).
 const THUMB_DIFFERENT: u32 = 14;
 
+/// Détail du bruit (grain habituel, zones différentes) et des motifs répétés.
+fn noise_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
+    ui.add_space(tk::SPACE_2);
+    ui.label(Text::BodyStrong.rich(lang.t("noise.title")).color(tk::TEXT_PRIMARY));
+    ui.label(Text::Body.rich(lang.tf("noise.level", &[("level", &format!("{:.2}", d.noise_level * 100.0))])).color(tk::TEXT_SECONDARY));
+    let share = format!("{:.0}", d.noise_irregular * 100.0);
+    let (key, color) = if d.noise_irregular > 0.2 { ("noise.irregular", tk::WARNING) } else { ("noise.regular", tk::SUCCESS) };
+    ui.label(Text::Body.rich(lang.tf(key, &[("share", &share)])).color(color));
+    ui.label(Text::Caption.rich(lang.t("noise.map_hint")).color(tk::TEXT_MUTED));
+    ui.add_space(tk::SPACE_1);
+    ui.label(Text::BodyStrong.rich(lang.t("noise.patterns")).color(tk::TEXT_PRIMARY));
+    if d.patterns.is_empty() {
+        ui.label(Text::Body.rich(lang.t("noise.no_pattern")).color(tk::TEXT_SECONDARY));
+    }
+    for p in &d.patterns {
+        let text = lang.tf("noise.pattern", &[("period", &format!("{:.1}", p.period_px)), ("angle", &format!("{:.0}", p.angle_deg)), ("strength", &format!("{:.1}", p.strength))]);
+        ui.label(Text::Caption.rich(format!("• {text}")).color(tk::TEXT_SECONDARY));
+    }
+}
+
 /// Générateurs d'IA possibles (trois au plus), avec la force de la piste et ses raisons.
 fn generator_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, guesses: &[crate::forensics::generator::Guess]) {
     use crate::forensics::generator::Reason;
@@ -258,6 +287,7 @@ fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
             Some(_) => line(ui, true, lang.t("inv.thumb_same")),
             None => {}
         }
+        noise_results(ui, lang, d);
         generator_results(ui, lang, &d.generators);
         ui.label(Text::Caption.rich(lang.t("inv.phash")).color(tk::TEXT_MUTED));
         ui_kit::copy_value(ui, "inv_phash", &format!("{:016x}", d.phash));
@@ -318,7 +348,7 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(Text::Label.rich(lang.t("view.bit")).color(tk::TEXT_SECONDARY));
                 ui.add(egui::Slider::new(bit, 0..=7));
             }
-            View::Spectrum | View::Equalize | View::UnderAlpha => {}
+            View::Spectrum | View::Equalize | View::UnderAlpha | View::NoiseMap => {}
         });
         ui.label(Text::Caption.rich(lang.t(&format!("{}_help", v.key()))).color(tk::TEXT_MUTED));
     }
