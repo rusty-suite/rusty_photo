@@ -8,6 +8,21 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.3.0] - 2026-12-19
+
+### Ajouté
+- Plusieurs images ouvertes à la fois, chacune dans son onglet avec son historique, sa vue, sa sélection et son enquête. La croix d'un onglet (ou Ctrl+W, ou le clic du milieu) ferme seulement cette image, jamais le programme ; une image modifiée demande d'abord si elle doit être enregistrée. Ctrl+Tab passe à l'image suivante ; plusieurs fichiers peuvent être ouverts en une fois.
+- Outil « Lignes de découpe » (K) : un clic par angle, double-clic, Entrée ou clic sur le premier angle pour fermer ; la forme devient la sélection.
+- Outil « Sélection de couleur » (J) : tous les pixels de la couleur cliquée, dans toute l'image, selon la tolérance.
+- Actions sur la sélection, dans une barre dédiée, le menu Sélection et au clavier : copier (Ctrl+C), couper (Ctrl+X), coller en nouveau calque au même endroit (Ctrl+V), supprimer, remplir avec la couleur principale, changer la couleur en gardant les ombres, copier en calque, inverser, désélectionner.
+- La zone sélectionnée est teintée en plus de son contour, et reste visible jusqu'à « Désélectionner » (Ctrl+D ou Échap) ; un œil la masque au besoin.
+- Outil « Mesure » (R) : longueur et angle d'une ligne ; après étalonnage sur un objet de taille connue (« cette ligne mesure 30 cm »), longueurs en mm, cm, m, pouces ou pieds.
+- Investigation : générateur d'IA possible (Midjourney, DALL·E, Firefly, Stable Diffusion, Flux, Imagen, Ideogram…), d'après les métadonnées, les tailles natives et la grille de 8 pixels des modèles de diffusion latente, avec la force de chaque piste et ses raisons.
+
+### Corrigé
+- Un simple clic sur l'image avec l'outil Rectangle de sélection effaçait la sélection (par exemple celle créée par le détourage).
+- Un détourage lancé puis un changement d'image ne s'applique plus à la mauvaise image.
+
 ## [0.2.0] - 2026-12-19
 
 ### Ajouté

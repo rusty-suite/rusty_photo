@@ -33,6 +33,8 @@ pub struct Deep {
     pub thumb_distance: Option<u32>,
     /// Empreinte perceptuelle de l'image (dHash).
     pub phash: u64,
+    /// Générateurs d'IA possibles, du plus probable au moins probable.
+    pub generators: Vec<crate::forensics::generator::Guess>,
 }
 
 #[derive(Default)]
@@ -71,7 +73,9 @@ fn start_deep(app: &mut App) {
         use crate::forensics::stats;
         let scan = crate::forensics::injection::scan(&img, &texts);
         let phash = stats::dhash(&img);
+        let is_jpeg = bytes.as_deref().is_some_and(|b| b.starts_with(&[0xFF, 0xD8]));
         let deep = Deep {
+            generators: crate::forensics::generator::guess(&img, &texts, is_jpeg),
             jpeg: bytes.as_deref().and_then(|b| stats::jpeg_quality(b)),
             lsb: stats::lsb_embedding(&img),
             alpha_hidden: crate::forensics::views::hidden_under_alpha(&img),
@@ -196,6 +200,34 @@ fn summary(app: &mut App, ui: &mut egui::Ui) {
 /// avec bandes noires reste en dessous ; un recadrage ou une retouche visible le dépasse).
 const THUMB_DIFFERENT: u32 = 14;
 
+/// Générateurs d'IA possibles (trois au plus), avec la force de la piste et ses raisons.
+fn generator_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, guesses: &[crate::forensics::generator::Guess]) {
+    use crate::forensics::generator::Reason;
+    ui.add_space(tk::SPACE_2);
+    ui.label(Text::BodyStrong.rich(lang.t("gen.title")).color(tk::TEXT_PRIMARY));
+    if guesses.is_empty() {
+        ui.label(Text::Body.rich(lang.t("gen.none")).color(tk::TEXT_SECONDARY));
+    }
+    for g in guesses.iter().take(3) {
+        let color = match g.strength_key() {
+            "gen.strong" => tk::DANGER,
+            "gen.medium" => tk::WARNING,
+            _ => tk::TEXT_SECONDARY,
+        };
+        ui.label(Text::BodyStrong.rich(format!("{} · {}", g.model, lang.t(g.strength_key()))).color(color));
+        for r in &g.reasons {
+            let text = match r {
+                Reason::Metadata(t) => lang.tf("gen.reason_metadata", &[("text", t)]),
+                Reason::Size(w, h) => lang.tf("gen.reason_size", &[("w", &w.to_string()), ("h", &h.to_string())]),
+                Reason::Grid64 => lang.t("gen.reason_grid64"),
+                Reason::Vae(r) => lang.tf("gen.reason_vae", &[("ratio", &format!("{r:.2}"))]),
+            };
+            ui.add(egui::Label::new(Text::Caption.rich(format!("• {text}")).color(tk::TEXT_SECONDARY)).wrap());
+        }
+    }
+    ui.label(Text::Caption.rich(lang.t("gen.caveat")).color(tk::TEXT_MUTED));
+}
+
 fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
     ui_kit::card(ui, |ui| {
         ui.label(Text::Heading.rich(lang.t("inv.results")).color(tk::TEXT_PRIMARY));
@@ -226,6 +258,7 @@ fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
             Some(_) => line(ui, true, lang.t("inv.thumb_same")),
             None => {}
         }
+        generator_results(ui, lang, &d.generators);
         ui.label(Text::Caption.rich(lang.t("inv.phash")).color(tk::TEXT_MUTED));
         ui_kit::copy_value(ui, "inv_phash", &format!("{:016x}", d.phash));
         if !d.ocr {

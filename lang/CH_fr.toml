@@ -56,6 +56,9 @@ crop_to_selection = "Recadrer sur la sélection"
 filters = "Filtres"
 
 [tool]
+measure = "Mesure : longueur et angle, en unité réelle après étalonnage (R)"
+poly_lasso = "Lignes de découpe : un clic par angle, double-clic pour fermer (K)"
+color_select = "Sélection de couleur : tous les pixels de la couleur cliquée (J)"
 move = "Déplacer (V) : le calque actif, ou la forme cliquée"
 rect_select = "Sélection rectangulaire (M)"
 ellipse_select = "Sélection elliptique"
@@ -79,6 +82,8 @@ bg_color = "Seconde couleur (remplissage, fin du dégradé)"
 swap_colors = "Échanger les deux couleurs"
 
 [opt]
+poly_lasso_help = "Cliquez pour placer chaque angle de la ligne de découpe. Double-clic, Entrée ou un clic sur le premier angle ferme la forme, qui devient la sélection. Échap annule."
+color_select_help = "Cliquez sur une couleur : tous les pixels de cette couleur dans toute l'image sont sélectionnés, selon la tolérance. Ensuite : supprimer, changer la couleur, remplir, copier ou couper."
 size = "Taille"
 hardness = "Dureté"
 opacity = "Opacité"
@@ -101,6 +106,7 @@ crop_help = "Tracez le cadre à garder."
 move_help = "Glissez pour déplacer le calque ; sur un calque de formes, cliquez une forme pour la sélectionner et la déplacer (Suppr l'efface)."
 
 [layers]
+pasted = "Collé"
 title = "Calques"
 add = "Nouveau calque"
 add_vector = "Nouveau calque de formes"
@@ -179,6 +185,7 @@ keep_ratio = "Garder les proportions"
 apply = "Redimensionner"
 
 [close]
+tab_text = "Cette image a des modifications non enregistrées. L'enregistrer avant de fermer son onglet ? Le programme reste ouvert."
 title = "Modifications non enregistrées"
 text = "Enregistrer le projet avant de fermer ?"
 save = "Enregistrer"
@@ -254,6 +261,7 @@ group_text = "Textes et commentaires"
 group_hidden = "Éléments cachés"
 
 [matting]
+other_image = "Détourage terminé pour une image qui n'est plus affichée : rien n'a été modifié. Relancez-le sur l'image affichée."
 button = "Détourer"
 tip = "Détourage automatique (IA locale)"
 title = "Détourage automatique"
@@ -297,3 +305,37 @@ origin_faint = "texte très pâle dans l'image"
 origin_metadata = "métadonnées"
 origin_annotation = "annotation"
 origin_bookmark = "signet"
+
+[sel]
+label = "Sélection :"
+copy = "Copier (Ctrl+C)"
+cut = "Couper (Ctrl+X)"
+paste = "Coller en nouveau calque, au même endroit (Ctrl+V)"
+delete = "Supprimer les pixels sélectionnés (Suppr)"
+fill = "Remplir avec la couleur principale"
+recolor = "Changer la couleur pour la couleur principale, en gardant les ombres"
+show = "Montrer la zone sélectionnée (teintée)"
+copied = "Sélection copiée"
+
+[tabs]
+untitled = "Sans titre"
+close = "Fermer cette image (le programme reste ouvert, Ctrl+W)"
+
+[gen]
+title = "Générateur d'IA possible"
+none = "Aucun motif d'un générateur connu trouvé"
+strong = "piste forte (nommé dans le fichier)"
+medium = "piste moyenne"
+weak = "piste faible"
+reason_metadata = "Métadonnées : « {text} »"
+reason_size = "Taille {w} × {h} px : une taille native de ce générateur"
+reason_grid64 = "Les deux côtés sont des multiples de 64 px, habituel pour les modèles de diffusion"
+reason_vae = "Grille régulière de 8 pixels dans les détails (rapport {ratio}) : décodeur des modèles de diffusion latente"
+caveat = "Des pistes, pas des preuves : une photo peut avoir ces tailles, et les métadonnées s'effacent ou se falsifient."
+
+[measure]
+help = "Tracez une ligne sur l'image pour la mesurer. Pour des tailles réelles, tracez-la d'abord le long d'un objet de taille connue (une règle, une porte, une feuille), puis indiquez sa longueur."
+reference = "Cette ligne mesure"
+calibrate = "Utiliser comme référence"
+reset = "Oublier l'échelle"
+caveat = "L'échelle n'est juste que dans le plan de l'objet de référence : un objet plus proche, plus loin ou vu de biais est mesuré faux."

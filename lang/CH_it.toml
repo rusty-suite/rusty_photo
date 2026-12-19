@@ -56,6 +56,9 @@ crop_to_selection = "Ritaglia sulla selezione"
 filters = "Filtri"
 
 [tool]
+measure = "Misura: lunghezza e angolo, in unità reali dopo la taratura (R)"
+poly_lasso = "Linee di taglio: un clic per angolo, doppio clic per chiudere (K)"
+color_select = "Selezione colore: tutti i pixel del colore cliccato (J)"
 move = "Sposta (V): il livello attivo o la forma cliccata"
 rect_select = "Selezione rettangolare (M)"
 ellipse_select = "Selezione ellittica"
@@ -79,6 +82,8 @@ bg_color = "Secondo colore (riempimento, fine sfumatura)"
 swap_colors = "Scambia i due colori"
 
 [opt]
+poly_lasso_help = "Clicca per posizionare ogni angolo della linea di taglio. Doppio clic, Invio o un clic sul primo angolo chiude la forma, che diventa la selezione. Esc annulla."
+color_select_help = "Clicca su un colore: tutti i pixel di quel colore nell'intera immagine vengono selezionati, secondo la tolleranza. Poi: eliminare, cambiare colore, riempire, copiare o tagliare."
 size = "Dimensione"
 hardness = "Durezza"
 opacity = "Opacità"
@@ -101,6 +106,7 @@ crop_help = "Disegna la cornice da tenere."
 move_help = "Trascina per spostare il livello; su un livello di forme, clicca una forma per selezionarla e spostarla (Canc la elimina)."
 
 [layers]
+pasted = "Incollato"
 title = "Livelli"
 add = "Nuovo livello"
 add_vector = "Nuovo livello di forme"
@@ -179,6 +185,7 @@ keep_ratio = "Mantieni le proporzioni"
 apply = "Ridimensiona"
 
 [close]
+tab_text = "Questa immagine ha modifiche non salvate. Salvarla prima di chiudere la scheda? Il programma resta aperto."
 title = "Modifiche non salvate"
 text = "Salvare il progetto prima di chiudere?"
 save = "Salva"
@@ -254,6 +261,7 @@ group_text = "Testi e commenti"
 group_hidden = "Elementi nascosti"
 
 [matting]
+other_image = "Scontorno terminato per un'immagine non più visualizzata: nulla è stato modificato. Rilancialo sull'immagine visualizzata."
 button = "Scontorna"
 tip = "Scontorno automatico (IA locale)"
 title = "Scontorno automatico"
@@ -297,3 +305,37 @@ origin_faint = "testo molto chiaro nell'immagine"
 origin_metadata = "metadati"
 origin_annotation = "annotazione"
 origin_bookmark = "segnalibro"
+
+[sel]
+label = "Selezione:"
+copy = "Copia (Ctrl+C)"
+cut = "Taglia (Ctrl+X)"
+paste = "Incolla come nuovo livello, nello stesso punto (Ctrl+V)"
+delete = "Elimina i pixel selezionati (Canc)"
+fill = "Riempi con il colore principale"
+recolor = "Cambia il colore nel colore principale, mantenendo le ombre"
+show = "Mostra l'area selezionata (colorata)"
+copied = "Selezione copiata"
+
+[tabs]
+untitled = "Senza titolo"
+close = "Chiudi questa immagine (il programma resta aperto, Ctrl+W)"
+
+[gen]
+title = "Possibile generatore IA"
+none = "Nessun motivo di un generatore noto trovato"
+strong = "pista forte (nominato nel file)"
+medium = "pista media"
+weak = "pista debole"
+reason_metadata = "Metadati: « {text} »"
+reason_size = "Dimensione {w} × {h} px: una dimensione nativa di questo generatore"
+reason_grid64 = "Entrambi i lati sono multipli di 64 px, tipico dei modelli di diffusione"
+reason_vae = "Griglia regolare di 8 pixel nei dettagli (rapporto {ratio}): decoder dei modelli di diffusione latente"
+caveat = "Piste, non prove: una foto può avere queste dimensioni e i metadati si possono cancellare o falsificare."
+
+[measure]
+help = "Traccia una linea sull'immagine per misurarla. Per dimensioni reali, tracciala prima lungo un oggetto di dimensione nota (un righello, una porta, un foglio), poi inserisci la sua lunghezza."
+reference = "Questa linea misura"
+calibrate = "Usa come riferimento"
+reset = "Dimentica la scala"
+caveat = "La scala è corretta solo nel piano dell'oggetto di riferimento: ciò che è più vicino, più lontano o visto di sbieco viene misurato in modo errato."

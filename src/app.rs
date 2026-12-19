@@ -72,8 +72,16 @@ pub struct App {
     args_rx: Receiver<Vec<String>>,
 
     pub section: Section,
-    /// Document ouvert (un à la fois dans cette version).
+    /// Document affiché (onglet actif) ; les autres onglets sont rangés dans `tabs`.
     pub editor: Option<Editor>,
+    /// Onglets, un par image ouverte (voir `tabs.rs`).
+    pub tabs: Vec<crate::tabs::Tab>,
+    /// Action de la barre d'onglets, appliquée après le dessin de l'image.
+    pub tab_action: Option<crate::tabs::TabAction>,
+    /// Fermeture de l'onglet affiché demandée alors qu'il a des modifications.
+    pub confirm_tab: bool,
+    /// Presse-papiers de l'éditeur (Copier / Couper / Coller), commun à tous les onglets.
+    pub clipboard: Option<crate::editor::Clip>,
     /// Octets du fichier ouvert (analyse des métadonnées et des données cachées).
     pub file_bytes: Option<std::sync::Arc<Vec<u8>>>,
     pub canvas: crate::ui::canvas::CanvasState,
@@ -113,6 +121,10 @@ impl App {
             args_rx,
             section: Section::Editor,
             editor: None,
+            tabs: Vec::new(),
+            tab_action: None,
+            confirm_tab: false,
+            clipboard: None,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
@@ -158,6 +170,10 @@ impl App {
             args_rx,
             section: Section::Editor,
             editor: None,
+            tabs: Vec::new(),
+            tab_action: None,
+            confirm_tab: false,
+            clipboard: None,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
@@ -197,14 +213,12 @@ impl App {
         }
     }
 
-    /// Ouvre une image ou un projet (remplace le document ouvert).
+    /// Ouvre une image ou un projet dans un nouvel onglet (les autres restent ouverts).
     pub fn open_path(&mut self, path: &Path) {
         match crate::io::open(path) {
             Ok(doc) => {
-                self.file_bytes = std::fs::read(path).ok().map(std::sync::Arc::new);
-                self.editor = Some(Editor::new(doc, Some(path.to_path_buf())));
-                self.canvas.fit = true;
-                self.investigation = Default::default();
+                let bytes = std::fs::read(path).ok().map(std::sync::Arc::new);
+                self.add_document(Editor::new(doc, Some(path.to_path_buf())), bytes);
                 self.remember_dir(path);
                 log::info!("Fichier ouvert");
             }
@@ -216,7 +230,8 @@ impl App {
 
     pub fn browse_open(&mut self) {
         let filter_name = self.lang.t("file.images");
-        if let Some(p) = self.file_dialog().add_filter(filter_name, crate::io::OPEN_EXTENSIONS).pick_file() {
+        // Plusieurs fichiers choisis : un onglet chacun.
+        for p in self.file_dialog().add_filter(filter_name, crate::io::OPEN_EXTENSIONS).pick_files().unwrap_or_default() {
             self.open_path(&p);
         }
     }
@@ -245,10 +260,7 @@ impl App {
     pub fn new_document(&mut self, w: u32, h: u32, transparent: bool) {
         let bg = if transparent { image::Rgba([0, 0, 0, 0]) } else { image::Rgba([255, 255, 255, 255]) };
         let doc = crate::doc::Document::blank(w, h, bg, &self.lang.t("layers.background"));
-        self.editor = Some(Editor::new(doc, None));
-        self.file_bytes = None;
-        self.canvas.fit = true;
-        self.investigation = Default::default();
+        self.add_document(Editor::new(doc, None), None);
     }
 
     /// Enregistre le document : projet `.rphoto` (calques gardés) ou image au format voulu.
@@ -409,8 +421,11 @@ impl App {
         if files.is_empty() {
             return;
         }
+        // Sans image ouverte : chaque fichier dans son onglet ; sinon ajoutés en calques.
         if self.editor.is_none() {
-            self.open_path(&files[0]);
+            for f in &files {
+                self.open_path(f);
+            }
             return;
         }
         for f in files {
@@ -433,7 +448,7 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         // Fermeture avec des modifications non enregistrées : question d'abord.
-        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.editor.as_ref().is_some_and(|e| e.dirty) {
+        if ctx.input(|i| i.viewport().close_requested()) && !self.allow_close && self.show_first_dirty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.confirm_close = true;
         }
@@ -479,6 +494,16 @@ impl eframe::App for App {
             ui_kit::ChromeAction::None => {}
         }
 
+        // Barre d'onglets : dessinée en lecture seule, l'action est appliquée à la fin.
+        if !self.tabs.is_empty() {
+            let mut requested = None;
+            egui::TopBottomPanel::top("doc_tabs").frame(egui::Frame::new().fill(ui_kit::tokens::BG_PANEL).inner_margin(egui::Margin::symmetric(8, 4))).show(ctx, |ui| {
+                requested = crate::ui::tabs::bar(self, ui);
+            });
+            if requested.is_some() {
+                self.tab_action = requested;
+            }
+        }
         match self.section {
             Section::Editor => crate::ui::editor_view::show(self, ctx, now),
             Section::Investigation => {
@@ -491,9 +516,36 @@ impl eframe::App for App {
         self.kit_windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);
-        if self.confirm_close && crate::ui::dialogs::confirm_close(self, ctx) {
-            self.allow_close = true;
-            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        // Actions différées : rien n'a changé de document pendant le dessin.
+        if let Some(a) = self.tab_action.take() {
+            self.apply_tab_action(a);
+        }
+        if self.confirm_tab {
+            use crate::ui::dialogs::SaveAnswer;
+            match crate::ui::dialogs::ask_save(self, ctx, "confirm_tab", "close.tab_text") {
+                SaveAnswer::Saved | SaveAnswer::Discarded => {
+                    self.confirm_tab = false;
+                    if let Some(i) = self.active_tab() {
+                        self.close_tab_now(i);
+                    }
+                }
+                SaveAnswer::Cancel => self.confirm_tab = false,
+                SaveAnswer::Pending => {}
+            }
+        }
+        if self.confirm_close {
+            use crate::ui::dialogs::SaveAnswer;
+            match crate::ui::dialogs::ask_save(self, ctx, "confirm_close", "close.text") {
+                // Image enregistrée : la question passe à la suivante, s'il en reste.
+                SaveAnswer::Saved if self.show_first_dirty() => {}
+                SaveAnswer::Saved | SaveAnswer::Discarded => {
+                    self.confirm_close = false;
+                    self.allow_close = true;
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+                SaveAnswer::Cancel => self.confirm_close = false,
+                SaveAnswer::Pending => {}
+            }
         }
     }
 }
