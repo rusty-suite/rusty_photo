@@ -35,10 +35,12 @@ pub enum View {
     Equalize,
     UnderAlpha,
     Edges { gain: f32 },
+    /// Bruit par zone en fausses couleurs (voir `noise::map`).
+    NoiseMap,
 }
 
 impl View {
-    pub const ALL: [View; 8] = [
+    pub const ALL: [View; 9] = [
         View::YellowDots { gain: 12.0 },
         View::Spectrum,
         View::Noise { gain: 10.0 },
@@ -47,6 +49,7 @@ impl View {
         View::Equalize,
         View::UnderAlpha,
         View::Edges { gain: 2.0 },
+        View::NoiseMap,
     ];
 
     pub fn key(self) -> &'static str {
@@ -59,6 +62,7 @@ impl View {
             View::Equalize => "view.equalize",
             View::UnderAlpha => "view.under_alpha",
             View::Edges { .. } => "view.edges",
+            View::NoiseMap => "view.noise_map",
         }
     }
 
@@ -72,6 +76,7 @@ impl View {
             View::Equalize => equalize(img),
             View::UnderAlpha => under_alpha(img),
             View::Edges { gain } => edges(img, gain),
+            View::NoiseMap => super::noise::map(img),
         }
     }
 }
