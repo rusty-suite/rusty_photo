@@ -1,6 +1,6 @@
 [package]
 name = "rusty_photo"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
 description = "Rusty Suite image editor: layers, drawing, filters, background removal, image forensics"
@@ -40,6 +40,11 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 # Détourage automatique : modèle U²-Net (ONNX) exécuté localement en pur Rust.
 tract-onnx = "0.23"
 ureq = "2"
+# Vidéos : bibliothèques FFmpeg téléchargées à la première utilisation (archive vérifiée),
+# chargées sans lancer de programme ; archive Linux en .tar.xz décompressée en pur Rust.
+libloading = "0.8"
+tar = { version = "0.4", default-features = false }
+lzma-rs = "0.3"
 
 [build-dependencies]
 winresource = "0.1"

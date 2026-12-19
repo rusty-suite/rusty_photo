@@ -13,6 +13,7 @@
 mod app;
 mod doc;
 mod editor;
+mod explorer;
 mod filters;
 mod forensics;
 mod io;
@@ -26,6 +27,7 @@ mod tabs;
 mod text;
 mod ui;
 mod vector;
+mod video;
 
 use rusty_core::{instance, journal, settings, update};
 

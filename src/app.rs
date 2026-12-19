@@ -32,6 +32,9 @@ pub struct Settings {
     /// Qualité JPEG proposée à l'export.
     #[serde(default = "default_quality")]
     pub jpeg_quality: u8,
+    /// Question « ouvrir les images et vidéos avec Rusty Photo ? » déjà posée.
+    #[serde(default)]
+    pub explorer_asked: bool,
 }
 
 fn default_quality() -> u8 {
@@ -40,17 +43,29 @@ fn default_quality() -> u8 {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90 }
+        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90, explorer_asked: false }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Section {
+    /// Éditeur d'images (onglets, calques, outils).
     Editor,
+    VideoEditor,
+    /// Enquête sur l'image affichée.
     Investigation,
+    VideoInvestigation,
+    /// Révélateur : amplification des mouvements et couleurs invisibles.
+    Revealer,
 }
 
-pub const SECTIONS: [(Section, &str, &str); 2] = [(Section::Editor, "nav.editor", ui_kit::icons::phosphor::PAINT_BRUSH), (Section::Investigation, "nav.investigation", ui_kit::icons::phosphor::MAGNIFYING_GLASS)];
+pub const SECTIONS: [(Section, &str, &str); 5] = [
+    (Section::Editor, "nav.editor", ui_kit::icons::phosphor::PAINT_BRUSH),
+    (Section::VideoEditor, "nav.video_editor", ui_kit::icons::phosphor::FILM_STRIP),
+    (Section::Investigation, "nav.investigation", ui_kit::icons::phosphor::MAGNIFYING_GLASS),
+    (Section::VideoInvestigation, "nav.video_investigation", ui_kit::icons::phosphor::FILM_SLATE),
+    (Section::Revealer, "nav.revealer", ui_kit::icons::phosphor::WAVEFORM),
+];
 
 pub struct App {
     pub lang: Lang,
@@ -89,6 +104,8 @@ pub struct App {
     pub dialogs: crate::ui::dialogs::Dialogs,
     pub investigation: crate::ui::investigation::InvestigationState,
     pub matting: crate::ui::matting::MattingState,
+    /// Vidéo ouverte (éditeur vidéo, enquête vidéo, révélateur).
+    pub video: crate::ui::video::VideoState,
     /// Fermeture demandée avec des modifications non enregistrées.
     pub confirm_close: bool,
     allow_close: bool,
@@ -131,6 +148,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            video: Default::default(),
             confirm_close: false,
             allow_close: false,
         };
@@ -139,9 +157,25 @@ impl App {
             app.toasts.push(Tone::Warning, app.lang.t("kit.update_restored"), text);
         }
         if let Some(p) = open {
-            app.open_path(&p);
+            app.open_any(&p);
         }
+        // Inscriptions de l'explorateur remises à jour (programme portable : il a pu
+        // changer de dossier), sans ralentir l'ouverture.
+        let tr = app.lang.clone();
+        std::thread::spawn(move || crate::explorer::refresh(&tr));
         app
+    }
+
+    /// Ouvre un fichier reçu (explorateur, glisser-déposer) : vidéo dans l'éditeur vidéo,
+    /// image dans un nouvel onglet de l'éditeur d'images.
+    pub fn open_any(&mut self, path: &Path) {
+        if crate::ui::video::is_video_file(path) {
+            self.section = Section::VideoEditor;
+            crate::ui::video::open(self, path);
+        } else {
+            self.section = Section::Editor;
+            self.open_path(path);
+        }
     }
 
     /// Application sans fenêtre ni réseau, pour les tests de l'interface (toile simulée).
@@ -153,7 +187,8 @@ impl App {
         App {
             lang,
             work_dir,
-            settings: Settings::default(),
+            // Jamais de question ni d'écriture dans l'explorateur pendant les tests.
+            settings: Settings { explorer_asked: true, ..Settings::default() },
             logo: Logo::new(LogoAnim::Scan),
             toasts: ui_kit::Toasts::default(),
             zones: ui_kit::Zones::default(),
@@ -180,6 +215,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            video: Default::default(),
             confirm_close: false,
             allow_close: false,
         }
@@ -351,8 +387,8 @@ impl App {
         // Second lancement : fichier transmis ouvert ici, fenêtre ramenée au premier plan.
         let forwarded: Vec<Vec<String>> = self.args_rx.try_iter().collect();
         if !forwarded.is_empty() {
-            if let Some(p) = forwarded.into_iter().flatten().map(PathBuf::from).find(|p| p.is_file()) {
-                self.open_path(&p);
+            for p in forwarded.into_iter().flatten().map(PathBuf::from).filter(|p| p.is_file()) {
+                self.open_any(&p);
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
@@ -421,6 +457,17 @@ impl App {
         if files.is_empty() {
             return;
         }
+        // Pages vidéo : le fichier déposé s'ouvre comme vidéo.
+        if matches!(self.section, Section::VideoEditor | Section::VideoInvestigation | Section::Revealer) {
+            crate::ui::video::open(self, &files[0]);
+            return;
+        }
+        // Une vidéo déposée ailleurs s'ouvre aussi dans l'éditeur vidéo.
+        if crate::ui::video::is_video_file(&files[0]) {
+            self.section = Section::VideoEditor;
+            crate::ui::video::open(self, &files[0]);
+            return;
+        }
         // Sans image ouverte : chaque fichier dans son onglet ; sinon ajoutés en calques.
         if self.editor.is_none() {
             for f in &files {
@@ -458,6 +505,7 @@ impl eframe::App for App {
         self.handle_drop(ctx);
         crate::ui::matting::poll(self, ctx);
         crate::ui::investigation::poll(self, ctx);
+        crate::ui::video::poll(self, ctx);
 
         let languages = self.lang.tf("kit.languages_count", &[("count", &rusty_core::lang::STEMS.len().to_string())]);
         let update_version = self.update.as_ref().map(|r| r.version.clone());
@@ -509,10 +557,21 @@ impl eframe::App for App {
             Section::Investigation => {
                 ui_kit::content(ctx, false, |ui| crate::ui::investigation::show(self, ui));
             }
+            Section::VideoEditor => {
+                ui_kit::content(ctx, false, |ui| crate::ui::video_editor::show(self, ui));
+            }
+            Section::VideoInvestigation => {
+                ui_kit::content(ctx, false, |ui| crate::ui::video_investigation::show(self, ui));
+            }
+            Section::Revealer => {
+                ui_kit::content(ctx, false, |ui| crate::ui::revealer::show(self, ui));
+            }
         }
 
         crate::ui::dialogs::show(self, ctx);
         crate::ui::matting::window(self, ctx);
+        crate::ui::video::ffmpeg_window(self, ctx);
+        crate::ui::settings::explorer_question(self, ctx);
         self.kit_windows(ctx);
         self.toasts.show(ctx);
         self.zones.end_frame(ctx);

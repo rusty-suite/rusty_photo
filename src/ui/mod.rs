@@ -6,9 +6,13 @@ pub mod editor_view;
 pub mod investigation;
 pub mod layers;
 pub mod matting;
+pub mod revealer;
 pub mod settings;
 pub mod tabs;
 pub mod tools;
+pub mod video;
+pub mod video_editor;
+pub mod video_investigation;
 
 use crate::app::App;
 use rusty_ui::{self as ui_kit, icons::phosphor as ph, tokens as tk, Text};
@@ -370,5 +374,45 @@ mod simulated {
             .filter_map(|(_, n)| n.bounds().map(|b| Rect::from_min_max(Pos2::new(b.x0 as f32, b.y0 as f32), Pos2::new(b.x1 as f32, b.y1 as f32))))
             .collect();
         rects.iter().max_by(|a, b| a.center().x.total_cmp(&b.center().x)).expect("croix d'onglet").center()
+    }
+
+    /// Les trois pages vidéo se dessinent, l'analyse et l'amplification vont au bout,
+    /// et une image part vers l'éditeur d'images.
+    #[test]
+    fn video_pages_analysis_and_revealer_run() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("rusty_photo_video_ui_{}", std::process::id()));
+        let mut app = App::for_tests(&ctx, dir);
+        let frames = (0..40)
+            .map(|i| {
+                let v = (128.0 + 3.0 * (i as f32 * 0.6).sin()) as u8;
+                crate::video::Frame { image: std::sync::Arc::new(image::RgbaImage::from_pixel(48, 32, image::Rgba([v, v, v, 255]))), delay_ms: 40 }
+            })
+            .collect();
+        super::video::set_clip(&mut app, crate::video::Clip { frames }, None, vec![("encoder".into(), "test".into())], false);
+        let run = |app: &mut App, page: fn(&mut App, &mut egui::Ui)| {
+            let _ = ctx.run(input(vec![]), |ctx| {
+                rusty_ui::content(ctx, false, |ui| page(app, ui));
+                super::video::poll(app, ctx);
+            });
+        };
+        for page in [super::video_editor::show as fn(&mut App, &mut egui::Ui), super::video_investigation::show, super::revealer::show] {
+            for _ in 0..3 {
+                run(&mut app, page);
+            }
+        }
+        super::video_investigation::start_for_tests(&mut app);
+        super::revealer::start_for_tests(&mut app);
+        let start = std::time::Instant::now();
+        while (super::video_investigation::running(&app) || super::revealer::running(&app)) && start.elapsed().as_secs() < 30 {
+            run(&mut app, super::revealer::show);
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        assert!(!super::video_investigation::running(&app) && !super::revealer::running(&app), "calculs terminés");
+        run(&mut app, super::video_investigation::show);
+        assert!(super::revealer::has_result(&app), "résultat amplifié");
+        let img = app.video.clip.as_ref().unwrap().frames[3].image.as_ref().clone();
+        super::video::frame_to_editor(&mut app, &img);
+        assert_eq!(app.tabs.len(), 1, "image envoyée dans un onglet");
     }
 }
