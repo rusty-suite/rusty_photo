@@ -3,8 +3,9 @@
 //! Lu dès l'ouverture de la page (rapide, lecture seule) : métadonnées, indices d'IA,
 //! position GPS, miniature intégrée, données cachées après l'image, empreinte.
 //! Sur demande seulement (bouton « Analyser ») : zones copiées-collées, codes QR, points
-//! jaunes d'imprimante, motifs répétés et injections de prompt (lecture du texte de
-//! l'image), plus longs. Les vues d'analyse transforment l'image à la volée.
+//! jaunes d'imprimante, motifs répétés, injections de prompt (lecture du texte de
+//! l'image), qualité JPEG, stéganographie des bits de poids faible, couleur cachée sous la
+//! transparence, miniature comparée à l'image et empreinte perceptuelle, plus longs. Les vues d'analyse transforment l'image à la volée.
 
 use crate::app::App;
 use crate::forensics::metadata::{Group, Report};
@@ -22,6 +23,16 @@ pub struct Deep {
     pub periodic: f32,
     pub injections: Vec<(Finding, Snippet)>,
     pub ocr: bool,
+    /// Qualité JPEG du fichier d'origine (`None` : pas un JPEG).
+    pub jpeg: Option<crate::forensics::stats::JpegQuality>,
+    /// Probabilité de données cachées dans les bits de poids faible (R, V, B).
+    pub lsb: [f32; 3],
+    /// Pixels transparents qui gardent une couleur.
+    pub alpha_hidden: usize,
+    /// Écart (bits sur 64) entre la miniature EXIF et l'image (`None` : pas de miniature).
+    pub thumb_distance: Option<u32>,
+    /// Empreinte perceptuelle de l'image (dHash).
+    pub phash: u64,
 }
 
 #[derive(Default)]
@@ -53,10 +64,19 @@ fn start_deep(app: &mut App) {
     let Some(ed) = app.editor.as_ref() else { return };
     let img = ed.doc.composite();
     let texts = app.investigation.report.as_ref().map(|r| r.texts.clone()).unwrap_or_default();
+    let thumb = app.investigation.report.as_ref().and_then(|r| r.thumbnail.clone());
+    let bytes = app.file_bytes.clone();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
+        use crate::forensics::stats;
         let scan = crate::forensics::injection::scan(&img, &texts);
+        let phash = stats::dhash(&img);
         let deep = Deep {
+            jpeg: bytes.as_deref().and_then(|b| stats::jpeg_quality(b)),
+            lsb: stats::lsb_embedding(&img),
+            alpha_hidden: crate::forensics::views::hidden_under_alpha(&img),
+            thumb_distance: thumb.as_ref().map(|t| stats::distance(stats::dhash(t), phash)),
+            phash,
             copies: crate::forensics::patterns::copy_move(&img),
             qr: crate::forensics::patterns::qr_codes(&img),
             yellow_dots: crate::forensics::views::count_yellow_dots(&img),
@@ -172,6 +192,10 @@ fn summary(app: &mut App, ui: &mut egui::Ui) {
     });
 }
 
+/// Écart d'empreinte au-delà duquel la miniature n'est plus la même image (une miniature
+/// avec bandes noires reste en dessous ; un recadrage ou une retouche visible le dépasse).
+const THUMB_DIFFERENT: u32 = 14;
+
 fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
     ui_kit::card(ui, |ui| {
         ui.label(Text::Heading.rich(lang.t("inv.results")).color(tk::TEXT_PRIMARY));
@@ -188,6 +212,22 @@ fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
         for q in &d.qr {
             line(ui, false, lang.tf("inv.qr", &[("text", q)]));
         }
+        if let Some(j) = &d.jpeg {
+            line(ui, true, lang.tf("inv.jpeg", &[("quality", &j.quality.to_string()), ("tables", &j.tables.to_string())]));
+            ui.label(Text::Caption.rich(lang.t(if j.standard { "inv.jpeg_standard" } else { "inv.jpeg_custom" })).color(tk::TEXT_MUTED));
+        }
+        let pct = |v: f32| format!("{:.0}", v * 100.0);
+        line(ui, d.lsb.iter().all(|&p| p < 0.9), lang.tf("inv.lsb", &[("r", &pct(d.lsb[0])), ("g", &pct(d.lsb[1])), ("b", &pct(d.lsb[2]))]));
+        if d.alpha_hidden > 0 {
+            line(ui, false, lang.tf("inv.alpha_hidden", &[("count", &d.alpha_hidden.to_string())]));
+        }
+        match d.thumb_distance {
+            Some(dist) if dist > THUMB_DIFFERENT => line(ui, false, lang.tf("inv.thumb_diff", &[("distance", &dist.to_string())])),
+            Some(_) => line(ui, true, lang.t("inv.thumb_same")),
+            None => {}
+        }
+        ui.label(Text::Caption.rich(lang.t("inv.phash")).color(tk::TEXT_MUTED));
+        ui_kit::copy_value(ui, "inv_phash", &format!("{:016x}", d.phash));
         if !d.ocr {
             ui.label(Text::Caption.rich(lang.t("inv.no_ocr")).color(tk::TEXT_MUTED));
         }
@@ -227,7 +267,7 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
     };
     if let Some(v) = view.as_mut() {
         ui.horizontal_wrapped(|ui| match v {
-            View::YellowDots { gain } | View::Noise { gain } => {
+            View::YellowDots { gain } | View::Noise { gain } | View::Edges { gain } => {
                 ui.label(Text::Label.rich(lang.t("view.gain")).color(tk::TEXT_SECONDARY));
                 ui.add(egui::Slider::new(gain, 1.0..=40.0));
             }
@@ -245,7 +285,7 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(Text::Label.rich(lang.t("view.bit")).color(tk::TEXT_SECONDARY));
                 ui.add(egui::Slider::new(bit, 0..=7));
             }
-            View::Spectrum => {}
+            View::Spectrum | View::Equalize | View::UnderAlpha => {}
         });
         ui.label(Text::Caption.rich(lang.t(&format!("{}_help", v.key()))).color(tk::TEXT_MUTED));
     }
