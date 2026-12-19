@@ -13,6 +13,12 @@
 //!   parties retouchées réagissent autrement que le reste.
 //! - **Plans de bits** : un bit d'un canal ; des données cachées par stéganographie dans
 //!   les bits de poids faible y apparaissent comme un motif ou un bruit anormal.
+//! - **Détails pâles** : les niveaux de gris étalés (égalisation d'histogramme) ; un texte
+//!   ou un filigrane presque invisible, ou du texte blanc sur blanc, devient lisible.
+//! - **Sous la transparence** : la couleur des pixels transparents, normalement jamais
+//!   affichée ; une image ou un texte peut y rester caché après un détourage.
+//! - **Contours** : intensité des contours (Sobel) ; un objet collé garde souvent un bord
+//!   plus net ou plus flou que le reste de la photo.
 
 use image::{Rgba, RgbaImage};
 use rustfft::num_complex::Complex;
@@ -26,10 +32,22 @@ pub enum View {
     Ela { quality: u8, gain: f32 },
     /// Canal (0 R, 1 V, 2 B, 3 A) et bit (0 = poids faible).
     BitPlane { channel: u8, bit: u8 },
+    Equalize,
+    UnderAlpha,
+    Edges { gain: f32 },
 }
 
 impl View {
-    pub const ALL: [View; 5] = [View::YellowDots { gain: 12.0 }, View::Spectrum, View::Noise { gain: 10.0 }, View::Ela { quality: 90, gain: 20.0 }, View::BitPlane { channel: 0, bit: 0 }];
+    pub const ALL: [View; 8] = [
+        View::YellowDots { gain: 12.0 },
+        View::Spectrum,
+        View::Noise { gain: 10.0 },
+        View::Ela { quality: 90, gain: 20.0 },
+        View::BitPlane { channel: 0, bit: 0 },
+        View::Equalize,
+        View::UnderAlpha,
+        View::Edges { gain: 2.0 },
+    ];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -38,6 +56,9 @@ impl View {
             View::Noise { .. } => "view.noise",
             View::Ela { .. } => "view.ela",
             View::BitPlane { .. } => "view.bit_plane",
+            View::Equalize => "view.equalize",
+            View::UnderAlpha => "view.under_alpha",
+            View::Edges { .. } => "view.edges",
         }
     }
 
@@ -48,6 +69,9 @@ impl View {
             View::Noise { gain } => noise_residual(img, gain),
             View::Ela { quality, gain } => ela(img, quality, gain),
             View::BitPlane { channel, bit } => bit_plane(img, channel, bit),
+            View::Equalize => equalize(img),
+            View::UnderAlpha => under_alpha(img),
+            View::Edges { gain } => edges(img, gain),
         }
     }
 }
@@ -226,6 +250,61 @@ pub fn bit_plane(img: &RgbaImage, channel: u8, bit: u8) -> RgbaImage {
     out
 }
 
+/// Égalisation d'histogramme de la luminance : chaque niveau de gris prend une part de
+/// l'échelle égale à sa fréquence, les écarts infimes deviennent visibles.
+pub fn equalize(img: &RgbaImage) -> RgbaImage {
+    let luma: Vec<u8> = img.pixels().map(|p| crate::filters::luma(p[0] as f32, p[1] as f32, p[2] as f32).clamp(0.0, 255.0) as u8).collect();
+    let mut hist = [0u64; 256];
+    for &l in &luma {
+        hist[l as usize] += 1;
+    }
+    let mut cdf = [0u64; 256];
+    let mut acc = 0;
+    for (c, h) in cdf.iter_mut().zip(hist) {
+        acc += h;
+        *c = acc;
+    }
+    let first = cdf.iter().copied().find(|&c| c > 0).unwrap_or(0);
+    let span = (luma.len() as u64).saturating_sub(first).max(1);
+    let map: Vec<u8> = cdf.iter().map(|&c| (c.saturating_sub(first) * 255 / span) as u8).collect();
+    let mut out = RgbaImage::new(img.width(), img.height());
+    for (o, l) in out.pixels_mut().zip(luma) {
+        let v = map[l as usize];
+        *o = Rgba([v, v, v, 255]);
+    }
+    out
+}
+
+/// Couleur sous la transparence : alpha forcé à opaque. Les zones opaques sont
+/// assombries pour que ce qui était invisible ressorte.
+pub fn under_alpha(img: &RgbaImage) -> RgbaImage {
+    let mut out = RgbaImage::new(img.width(), img.height());
+    for (o, p) in out.pixels_mut().zip(img.pixels()) {
+        *o = if p[3] == 255 { Rgba([p[0] / 4, p[1] / 4, p[2] / 4, 255]) } else { Rgba([p[0], p[1], p[2], 255]) };
+    }
+    out
+}
+
+/// Pixels entièrement transparents qui gardent une couleur (rapport ; le contenu se voit
+/// avec la vue « Sous la transparence »).
+pub fn hidden_under_alpha(img: &RgbaImage) -> usize {
+    img.pixels().filter(|p| p[3] == 0 && (p[0] | p[1] | p[2]) != 0).count()
+}
+
+/// Intensité des contours (filtre de Sobel sur la luminance), amplifiée.
+pub fn edges(img: &RgbaImage, gain: f32) -> RgbaImage {
+    let (w, h) = img.dimensions();
+    let l: Vec<f32> = img.pixels().map(|p| crate::filters::luma(p[0] as f32, p[1] as f32, p[2] as f32)).collect();
+    let at = |x: i64, y: i64| l[(y.clamp(0, h as i64 - 1) as u32 * w + x.clamp(0, w as i64 - 1) as u32) as usize];
+    RgbaImage::from_fn(w, h, |x, y| {
+        let (x, y) = (x as i64, y as i64);
+        let gx = at(x + 1, y - 1) + 2.0 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2.0 * at(x - 1, y) - at(x - 1, y + 1);
+        let gy = at(x - 1, y + 1) + 2.0 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2.0 * at(x, y - 1) - at(x + 1, y - 1);
+        let v = ((gx * gx + gy * gy).sqrt() / 4.0 * gain).clamp(0.0, 255.0) as u8;
+        Rgba([v, v, v, 255])
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -282,6 +361,24 @@ mod tests {
         let avg = |x0: u32, y0: u32| (0..10).flat_map(|dy| (0..10).map(move |dx| (dx, dy))).map(|(dx, dy)| n.get_pixel(x0 + dx, y0 + dy)[0] as u32).sum::<u32>() / 100;
         assert!(avg(25, 25) < avg(2, 2) / 2, "zone lisse : bruit plus faible");
         assert_eq!(ela(&img, 90, 20.0).dimensions(), (64, 64));
+    }
+
+    #[test]
+    fn faint_text_hidden_colour_and_edges_are_revealed() {
+        // Texte gris 254 sur blanc 255 : invisible, mais séparé après égalisation.
+        let mut img = RgbaImage::from_pixel(20, 20, Rgba([255, 255, 255, 255]));
+        img.put_pixel(5, 5, Rgba([254, 254, 254, 255]));
+        let e = equalize(&img);
+        assert!(e.get_pixel(5, 5)[0] < 20 && e.get_pixel(0, 0)[0] > 240, "{:?}", e.get_pixel(5, 5));
+        // Couleur cachée sous un pixel transparent.
+        img.put_pixel(1, 1, Rgba([200, 0, 0, 0]));
+        assert_eq!(hidden_under_alpha(&img), 1);
+        assert_eq!(under_alpha(&img).get_pixel(1, 1)[0], 200);
+        assert!(under_alpha(&img).get_pixel(0, 0)[0] < 70, "zone opaque assombrie");
+        // Bord net entre noir et blanc.
+        let half = RgbaImage::from_fn(10, 10, |x, _| if x < 5 { Rgba([0, 0, 0, 255]) } else { Rgba([255, 255, 255, 255]) });
+        let ed = edges(&half, 1.0);
+        assert!(ed.get_pixel(5, 5)[0] > 200 && ed.get_pixel(1, 5)[0] == 0);
     }
 
     #[test]

@@ -1,11 +1,14 @@
 //! Investigation : ce qu'une image révèle au-delà de ce qu'on voit.
 //!
 //! - `metadata` : métadonnées, indices d'IA, miniature, données cachées, empreinte ;
-//! - `views` : vues d'analyse (points jaunes, spectre, bruit, niveau d'erreur JPEG, bits) ;
+//! - `views` : vues d'analyse (points jaunes, spectre, bruit, niveau d'erreur JPEG, bits,
+//!   détails pâles, sous la transparence, contours) ;
+//! - `stats` : qualité JPEG, stéganographie des bits de poids faible, empreinte perceptuelle ;
 //! - `patterns` : zones copiées-collées et codes QR ;
 //! - `injection` : injections de prompt (texte de l'image et des métadonnées).
 
 pub mod injection;
 pub mod metadata;
 pub mod patterns;
+pub mod stats;
 pub mod views;
