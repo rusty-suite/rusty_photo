@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.5.0] - 2026-12-20
+
 ### Ajouté
 - Enquête image, « Lire les données cachées » : couleur gardée sous les pixels entièrement transparents (lue en octets bruts et par ses bits de poids faible) et bits de poids faible de tous les pixels (stéganographie, par canal, bit et ordre), avec recherche de texte, de formats de fichiers connus (PNG, JPEG, ZIP, PDF, C2PA…), de codes QR, de texte écrit et d'injections de prompt sous la transparence ; flux extraits enregistrables en fichiers .bin.
 - Enquête image : filigranes invisibles de Stable Diffusion lus comme le détecteur de Stability AI (message 48 bits de SDXL et des modèles récents, texte « StableDiffusionV1 » de SD 1.x), avec le nombre de bits conformes.
