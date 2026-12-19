@@ -39,10 +39,16 @@ injections de prompt).
     fin de l'image (extraction possible), empreinte SHA-256 ;
   - vues d'analyse : points jaunes d'imprimante (code de suivi des imprimantes laser
     couleur), spectre de fréquences (motifs répétés, traces de générateurs), bruit
-    résiduel, niveau d'erreur JPEG (zones retouchées), plans de bits (stéganographie) ;
+    résiduel, niveau d'erreur JPEG (zones retouchées), plans de bits (stéganographie),
+    détails pâles (texte ou filigrane presque invisible), couleur cachée sous la
+    transparence, contours (bords d'un objet collé) ;
   - analyse à la demande : zones copiées-collées dans l'image, codes QR, comptage des
     points jaunes, force du motif répété, injections de prompt (texte lu dans l'image,
-    y compris très pâle, et dans les métadonnées ; même analyse que Rusty PDF).
+    y compris très pâle, et dans les métadonnées ; même analyse que Rusty PDF), qualité
+    JPEG et type de tables (logiciel courant ou appareil/logiciel précis), test
+    statistique de données cachées dans les bits de poids faible, pixels transparents
+    qui gardent une couleur, miniature EXIF comparée à l'image, empreinte perceptuelle
+    (pour retrouver d'autres copies).
   Un filigrane invisible du type SynthID ne se décode pas sans la clé de son éditeur :
   l'investigation montre des indices, pas des preuves.
 - 7 langues (EN, FR, DE, IT, CH-fr, CH-de, CH-it), interface Rusty Suite, mise à jour

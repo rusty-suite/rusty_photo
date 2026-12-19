@@ -1,6 +1,6 @@
-// Icône Windows de Rusty Photo, construite depuis les PNG du logo de la charte
-// (rusty_kit : exemple render_icons). Chaque taille est dessinée nativement, sans
-// redimensionnement, pour rester nette.
+// Icône Windows de Rusty Photo, construite depuis les PNG du logo (dessin source :
+// assets/img/logo-app.svg et logo-app-small.svg, rendus par l'outil icon_render du kit).
+// Chaque taille est dessinée nativement, sans redimensionnement, pour rester nette.
 fn main() {
     #[cfg(target_os = "windows")]
     {
