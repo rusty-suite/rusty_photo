@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-19
+
 ### Ajouté
 - Investigation, nouvelles vues : détails pâles (égalisation des niveaux : texte ou filigrane presque invisible, texte blanc sur blanc), sous la transparence (couleur des pixels transparents, où une image ou un texte peut rester caché), contours (bords d'un objet collé).
 - Investigation, nouvelles analyses : qualité JPEG estimée et type de tables de quantification (standard, ou propres à un appareil ou un logiciel), probabilité de données cachées dans les bits de poids faible (test du khi-deux), pixels transparents qui gardent une couleur, miniature EXIF comparée à l'image (retouche ou recadrage après la prise de vue), empreinte perceptuelle copiable pour retrouver d'autres copies.
