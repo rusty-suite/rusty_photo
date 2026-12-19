@@ -8,6 +8,9 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Modifié
+- Question « Ouvrir vos images et vidéos avec Rusty Photo ? » plus claire : trois choix présentés chacun avec ce qu'il fait (ajouter au menu « Ouvrir avec », toujours ouvrir avec Rusty Photo, ne rien changer) et ce qui ne change pas, rappel de l'endroit où changer d'avis, et « Me le demander plus tard » qui repose la question au prochain lancement au lieu de la clore.
+
 ## [0.4.0] - 2026-12-19
 
 ### Ajouté

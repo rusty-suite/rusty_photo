@@ -95,6 +95,8 @@ pub struct App {
     pub tab_action: Option<crate::tabs::TabAction>,
     /// Fermeture de l'onglet affiché demandée alors qu'il a des modifications.
     pub confirm_tab: bool,
+    /// Question de l'explorateur remise au prochain lancement (« Plus tard »).
+    pub explorer_later: bool,
     /// Presse-papiers de l'éditeur (Copier / Couper / Coller), commun à tous les onglets.
     pub clipboard: Option<crate::editor::Clip>,
     /// Octets du fichier ouvert (analyse des métadonnées et des données cachées).
@@ -142,6 +144,7 @@ impl App {
             tab_action: None,
             confirm_tab: false,
             clipboard: None,
+            explorer_later: false,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
@@ -209,6 +212,7 @@ impl App {
             tab_action: None,
             confirm_tab: false,
             clipboard: None,
+            explorer_later: false,
             file_bytes: None,
             canvas: Default::default(),
             tools: Default::default(),
