@@ -74,7 +74,7 @@ impl View {
             View::Ela { quality, gain } => ela(img, quality, gain),
             View::BitPlane { channel, bit } => bit_plane(img, channel, bit),
             View::Equalize => equalize(img),
-            View::UnderAlpha => under_alpha(img),
+            View::UnderAlpha => super::hidden::revealed(img),
             View::Edges { gain } => edges(img, gain),
             View::NoiseMap => super::noise::map(img),
         }
@@ -280,16 +280,6 @@ pub fn equalize(img: &RgbaImage) -> RgbaImage {
     out
 }
 
-/// Couleur sous la transparence : alpha forcé à opaque. Les zones opaques sont
-/// assombries pour que ce qui était invisible ressorte.
-pub fn under_alpha(img: &RgbaImage) -> RgbaImage {
-    let mut out = RgbaImage::new(img.width(), img.height());
-    for (o, p) in out.pixels_mut().zip(img.pixels()) {
-        *o = if p[3] == 255 { Rgba([p[0] / 4, p[1] / 4, p[2] / 4, 255]) } else { Rgba([p[0], p[1], p[2], 255]) };
-    }
-    out
-}
-
 /// Pixels entièrement transparents qui gardent une couleur (rapport ; le contenu se voit
 /// avec la vue « Sous la transparence »).
 pub fn hidden_under_alpha(img: &RgbaImage) -> usize {
@@ -378,8 +368,9 @@ mod tests {
         // Couleur cachée sous un pixel transparent.
         img.put_pixel(1, 1, Rgba([200, 0, 0, 0]));
         assert_eq!(hidden_under_alpha(&img), 1);
-        assert_eq!(under_alpha(&img).get_pixel(1, 1)[0], 200);
-        assert!(under_alpha(&img).get_pixel(0, 0)[0] < 70, "zone opaque assombrie");
+        let v = View::UnderAlpha.apply(&img);
+        assert_eq!(v.get_pixel(1, 1).0, [200, 0, 0, 255], "couleur cachée montrée");
+        assert_eq!(v.get_pixel(0, 0)[3], 0, "zone visible laissée transparente (le fond choisi la remplace)");
         // Bord net entre noir et blanc.
         let half = RgbaImage::from_fn(10, 10, |x, _| if x < 5 { Rgba([0, 0, 0, 255]) } else { Rgba([255, 255, 255, 255]) });
         let ed = edges(&half, 1.0);

@@ -8,6 +8,21 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.5.0] - 2026-12-20
+
+### Ajouté
+- Enquête image, « Lire les données cachées » : couleur gardée sous les pixels entièrement transparents (lue en octets bruts et par ses bits de poids faible) et bits de poids faible de tous les pixels (stéganographie, par canal, bit et ordre), avec recherche de texte, de formats de fichiers connus (PNG, JPEG, ZIP, PDF, C2PA…), de codes QR, de texte écrit et d'injections de prompt sous la transparence ; flux extraits enregistrables en fichiers .bin.
+- Enquête image : filigranes invisibles de Stable Diffusion lus comme le détecteur de Stability AI (message 48 bits de SDXL et des modèles récents, texte « StableDiffusionV1 » de SD 1.x), avec le nombre de bits conformes.
+- Fond derrière l'image au choix (damier, noir, blanc, gris ou couleur), dans l'éditeur et dans l'enquête.
+- Fichier déposé alors qu'une image est ouverte : choix entre un nouvel onglet et l'ajout en calques ; vidéo déposée alors qu'une vidéo est ouverte : l'ouvrir à la place ou l'ajouter à la fin.
+
+### Corrigé
+- Vue « Sous la transparence » : elle montrait les bords semi-transparents (lissage) comme des points suspects et ne pouvait pas montrer la vraie couleur cachée, perdue dans l'image recomposée des calques. Elle lit maintenant les pixels du fichier d'origine en pleine taille et ne montre que les pixels entièrement transparents ; le compte des pixels concernés était lui aussi faux (toujours zéro).
+- Vue « Plans de bits » : calculée sur les pixels d'origine en pleine taille (la réduction d'affichage brouillait les bits).
+
+### Modifié
+- Question « Ouvrir vos images et vidéos avec Rusty Photo ? » plus claire : trois choix présentés chacun avec ce qu'il fait (ajouter au menu « Ouvrir avec », toujours ouvrir avec Rusty Photo, ne rien changer) et ce qui ne change pas, rappel de l'endroit où changer d'avis, et « Me le demander plus tard » qui repose la question au prochain lancement au lieu de la clore.
+
 ## [0.4.0] - 2026-12-19
 
 ### Ajouté

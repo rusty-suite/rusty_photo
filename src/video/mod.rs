@@ -92,6 +92,15 @@ impl Clip {
     pub fn reverse(&mut self) {
         self.frames.reverse();
     }
+
+    /// Ajoute un autre clip à la suite ; ses images sont mises à la taille de ce clip.
+    pub fn append(&mut self, other: Clip) {
+        let (w, h) = self.size();
+        for f in other.frames {
+            let image = if self.is_empty() || f.image.dimensions() == (w, h) { f.image } else { Arc::new(image::imageops::resize(f.image.as_ref(), w, h, image::imageops::FilterType::Triangle)) };
+            self.frames.push(Frame { image, delay_ms: f.delay_ms });
+        }
+    }
 }
 
 /// Extensions lues comme images animées (une image fixe donne un clip d'une image).
@@ -229,6 +238,14 @@ mod tests {
         RgbaImage::from_pixel(4, 4, Rgba([1, 2, 3, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
         let clip = decode(&png.into_inner(), "png").unwrap();
         assert_eq!(clip.len(), 1);
+    }
+
+    #[test]
+    fn append_resizes_to_the_first_clip() {
+        let mut a = moving_square(3, 40, 20);
+        a.append(moving_square(2, 80, 40));
+        assert_eq!(a.len(), 5);
+        assert!(a.frames.iter().all(|f| f.image.dimensions() == (40, 20)));
     }
 
     #[test]
