@@ -1,5 +1,6 @@
 //! Interface de Rusty Photo.
 
+pub mod ai_models;
 pub mod canvas;
 pub mod dialogs;
 pub mod editor_view;
@@ -491,6 +492,11 @@ mod simulated {
         wait(&mut app, &mut run, super::revealer::has_preview);
         super::revealer::set_subject_for_tests(&mut app, (8, 8, 32, 24));
         wait(&mut app, &mut run, super::revealer::has_masks);
+        // Isolement complet : sujet immobilisé, lumière corrigée, retouche au pinceau,
+        // réglage « pouls » ; l'aperçu suit ces choix.
+        super::revealer::set_isolation_for_tests(&mut app, true, true, true);
+        run(&mut app);
+        wait(&mut app, &mut run, super::revealer::preview_current);
         super::revealer::start_for_tests(&mut app);
         wait(&mut app, &mut run, super::revealer::has_result);
         std::fs::create_dir_all(&dir).unwrap();
@@ -498,5 +504,33 @@ mod simulated {
         let clip = super::revealer::result(&app).cloned().unwrap();
         assert_eq!(crate::video::export::export(&clip, crate::video::export::Format::Avi, &out).unwrap(), 50);
         assert!(std::fs::metadata(&out).unwrap().len() > 1000);
+    }
+
+    /// Page du révélateur sur une peau qui « bat » à 72/min : le pouls est mesuré en
+    /// arrière-plan et affiché, la bande se verrouille dessus.
+    #[test]
+    fn revealer_measures_the_pulse() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("rusty_photo_rev_pulse_{}", std::process::id()));
+        let mut app = App::for_tests(&ctx, dir);
+        let frames = (0..250)
+            .map(|i| {
+                let p = (std::f32::consts::TAU * 1.2 * i as f32 / 25.0).sin();
+                let c = [190.0 * (1.0 + 0.01 * 0.33 * p), 130.0 * (1.0 + 0.01 * 0.77 * p), 110.0 * (1.0 + 0.01 * 0.53 * p)];
+                crate::video::Frame { image: std::sync::Arc::new(image::RgbaImage::from_pixel(32, 24, image::Rgba([c[0].round() as u8, c[1].round() as u8, c[2].round() as u8, 255]))), delay_ms: 40 }
+            })
+            .collect();
+        super::video::set_clip(&mut app, crate::video::Clip { frames }, None, vec![], false);
+        super::revealer::set_isolation_for_tests(&mut app, false, false, false);
+        let start = std::time::Instant::now();
+        while super::revealer::measured_bpm(&app).is_none() && start.elapsed().as_secs() < 30 {
+            let _ = ctx.run(input(vec![]), |ctx| {
+                rusty_ui::content(ctx, false, |ui| super::revealer::show(&mut app, ui));
+                super::video::poll(&mut app, ctx);
+            });
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let bpm = super::revealer::measured_bpm(&app).expect("pouls mesuré");
+        assert!((bpm - 72.0).abs() < 3.0, "{bpm}");
     }
 }

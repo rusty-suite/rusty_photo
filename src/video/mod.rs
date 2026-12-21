@@ -11,8 +11,10 @@
 pub mod analysis;
 pub mod export;
 pub mod ffmpeg;
+pub mod isolate;
 pub mod magnify;
 pub mod presets;
+pub mod pulse;
 pub mod track;
 
 use image::{AnimationDecoder, RgbaImage};

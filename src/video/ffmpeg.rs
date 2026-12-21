@@ -92,7 +92,7 @@ pub fn install(work_dir: &Path, progress: Arc<AtomicU64>) -> Result<(), String> 
     }
     let out = dir(work_dir);
     std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    extract(&bytes, &out)?;
+    crate::archive::extract(&bytes, &out, wanted)?;
     if !installed(work_dir) {
         return Err("bibliothèques FFmpeg absentes de l'archive".into());
     }
@@ -113,41 +113,6 @@ fn wanted(path: &str) -> Option<String> {
         // Fichier réel `libavcodec.so.62.28.104` gardé sous son nom court `libavcodec.so.62`.
         LIBS.iter().find(|l| name == **l || name.starts_with(&format!("{l}."))).map(|l| l.to_string())
     }
-}
-
-#[cfg(windows)]
-fn extract(bytes: &[u8], out: &Path) -> Result<(), String> {
-    let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
-    for i in 0..zip.len() {
-        let mut f = zip.by_index(i).map_err(|e| e.to_string())?;
-        if let Some(name) = wanted(f.name()) {
-            let mut data = Vec::new();
-            f.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            std::fs::write(out.join(name), data).map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
-}
-
-#[cfg(not(windows))]
-fn extract(bytes: &[u8], out: &Path) -> Result<(), String> {
-    let mut tar_bytes = Vec::new();
-    lzma_rs::xz_decompress(&mut std::io::Cursor::new(bytes), &mut tar_bytes).map_err(|e| format!("{e:?}"))?;
-    let mut archive = tar::Archive::new(std::io::Cursor::new(tar_bytes));
-    for entry in archive.entries().map_err(|e| e.to_string())? {
-        let mut e = entry.map_err(|e| e.to_string())?;
-        // Liens symboliques ignorés : le fichier réel est gardé sous le nom court.
-        if !e.header().entry_type().is_file() {
-            continue;
-        }
-        let path = e.path().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
-        if let Some(name) = wanted(&path) {
-            let mut data = Vec::new();
-            e.read_to_end(&mut data).map_err(|e| e.to_string())?;
-            std::fs::write(out.join(name), data).map_err(|e| e.to_string())?;
-        }
-    }
-    Ok(())
 }
 
 // ── Structures C (FFmpeg 8.1, x86-64) ──────────────────────────────────────────────
