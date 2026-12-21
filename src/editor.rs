@@ -320,6 +320,36 @@ impl Editor {
         self.selection = None;
     }
 
+    /// Rotation libre de toute l'image (`degrees`, sens des aiguilles d'une montre) : la
+    /// toile s'agrandit pour tout garder, les coins ajoutés sont transparents. Chaque
+    /// calque est placé sur la toile puis tourné autour de son centre (interpolation
+    /// bilinéaire, alpha prémultiplié pour des bords nets).
+    pub fn rotate_free(&mut self, degrees: f32) {
+        if degrees.rem_euclid(360.0).abs() < 1e-3 {
+            return;
+        }
+        self.record();
+        for i in 0..self.doc.layers.len() {
+            self.rasterize(i);
+        }
+        let (w, h) = (self.doc.width, self.doc.height);
+        let (sin, cos) = degrees.to_radians().sin_cos();
+        let nw = (w as f32 * cos.abs() + h as f32 * sin.abs()).round().max(1.0) as u32;
+        let nh = (w as f32 * sin.abs() + h as f32 * cos.abs()).round().max(1.0) as u32;
+        for l in &mut self.doc.layers {
+            if let Content::Raster(img) = &mut l.content {
+                let mut canvas = RgbaImage::new(w, h);
+                image::imageops::overlay(&mut canvas, img.as_ref(), l.x as i64, l.y as i64);
+                *img = Arc::new(rotate_bilinear(&canvas, degrees, nw, nh));
+                l.x = 0;
+                l.y = 0;
+            }
+        }
+        self.doc.width = nw;
+        self.doc.height = nh;
+        self.selection = None;
+    }
+
     /// Miroir horizontal (`horizontal`) ou vertical de toute l'image.
     pub fn flip(&mut self, horizontal: bool) {
         self.record();
@@ -447,6 +477,41 @@ impl Editor {
     }
 }
 
+/// Image `src` tournée de `degrees` autour de son centre, dans une image `out_w` × `out_h`
+/// centrée sur le même point (correspondance inverse : chaque pixel d'arrivée va chercher
+/// sa couleur dans l'image de départ).
+fn rotate_bilinear(src: &RgbaImage, degrees: f32, out_w: u32, out_h: u32) -> RgbaImage {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    let (scx, scy) = (src.width() as f32 / 2.0, src.height() as f32 / 2.0);
+    let (ocx, ocy) = (out_w as f32 / 2.0, out_h as f32 / 2.0);
+    let (sw, sh) = (src.width() as i32, src.height() as i32);
+    // Pixel prémultiplié (transparent hors de l'image).
+    let at = |x: i32, y: i32| -> [f32; 4] {
+        if x < 0 || y < 0 || x >= sw || y >= sh {
+            return [0.0; 4];
+        }
+        let p = src.get_pixel(x as u32, y as u32);
+        let a = p[3] as f32 / 255.0;
+        [p[0] as f32 * a, p[1] as f32 * a, p[2] as f32 * a, p[3] as f32]
+    };
+    RgbaImage::from_fn(out_w, out_h, |x, y| {
+        let (dx, dy) = (x as f32 + 0.5 - ocx, y as f32 + 0.5 - ocy);
+        // Rotation inverse (sens horaire à l'écran, axe y vers le bas).
+        let sx = cos * dx + sin * dy + scx - 0.5;
+        let sy = -sin * dx + cos * dy + scy - 0.5;
+        let (x0, y0) = (sx.floor() as i32, sy.floor() as i32);
+        let (fx, fy) = (sx - x0 as f32, sy - y0 as f32);
+        let (a, b, c, d) = (at(x0, y0), at(x0 + 1, y0), at(x0, y0 + 1), at(x0 + 1, y0 + 1));
+        let mix: [f32; 4] = std::array::from_fn(|k| (a[k] * (1.0 - fx) + b[k] * fx) * (1.0 - fy) + (c[k] * (1.0 - fx) + d[k] * fx) * fy);
+        let alpha = mix[3];
+        if alpha <= 0.0 {
+            return image::Rgba([0, 0, 0, 0]);
+        }
+        let un = 255.0 / alpha;
+        image::Rgba([(mix[0] * un).round().clamp(0.0, 255.0) as u8, (mix[1] * un).round().clamp(0.0, 255.0) as u8, (mix[2] * un).round().clamp(0.0, 255.0) as u8, alpha.round().clamp(0.0, 255.0) as u8])
+    })
+}
+
 fn scale_shape(s: &mut crate::vector::Shape, kx: f32, ky: f32) {
     use crate::vector::{PathCmd, ShapeKind};
     s.x *= kx;
@@ -539,6 +604,26 @@ mod tests {
         e.crop(1, 1, 3, 3);
         assert_eq!(e.doc.composite().dimensions(), (3, 3));
         assert!(e.undo() && e.doc.width == 5);
+    }
+
+    #[test]
+    fn free_rotation_enlarges_the_canvas_and_keeps_pixels() {
+        let mut e = editor(); // 20 × 10, blanc
+        if let Some(img) = e.doc.layers[0].pixels_mut() {
+            img.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
+        }
+        e.rotate_free(90.0);
+        assert_eq!((e.doc.width, e.doc.height), (10, 20), "quart de tour : côtés échangés");
+        // Coin haut-gauche rouge → haut-droit après un quart de tour horaire.
+        let p = e.doc.composite().get_pixel(9, 0).0;
+        assert!(p[0] > 200 && p[1] < 60, "{p:?}");
+        assert!(e.undo());
+        e.rotate_free(45.0);
+        // Diagonale de 20 × 10 tournée de 45° : environ 21 × 21 px, coins transparents.
+        assert!((e.doc.width as i32 - 21).abs() <= 1 && (e.doc.height as i32 - 21).abs() <= 1, "{}×{}", e.doc.width, e.doc.height);
+        let out = e.doc.composite();
+        assert_eq!(out.get_pixel(0, 0)[3], 0, "coin ajouté transparent");
+        assert_eq!(out.get_pixel(e.doc.width / 2, e.doc.height / 2).0, [255, 255, 255, 255], "centre inchangé");
     }
 
     #[test]

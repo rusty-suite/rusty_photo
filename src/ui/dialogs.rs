@@ -18,6 +18,8 @@ pub struct Dialogs {
     /// Filtre en cours de réglage, son aperçu et la version des réglages affichée.
     filter: Option<(Filter, Option<egui::TextureHandle>, Option<Filter>)>,
     resize: Option<(u32, u32, bool)>,
+    /// Rotation libre en cours de réglage (degrés).
+    rotate: Option<f32>,
     /// Une étape d'annulation déjà créée pour le réglage glissé en cours (panneau des calques).
     pub layer_edit_recorded: bool,
 }
@@ -31,11 +33,16 @@ impl Dialogs {
         self.resize = Some((w, h, true));
     }
 
+    pub fn open_rotate(&mut self) {
+        self.rotate = Some(0.0);
+    }
+
     /// Fenêtres qui modifient le document affiché (filtre avec aperçu, taille) : fermées
     /// quand on change d'image, pour ne jamais s'appliquer à une autre.
     pub fn close_document_dialogs(&mut self) {
         self.filter = None;
         self.resize = None;
+        self.rotate = None;
     }
 }
 
@@ -60,6 +67,40 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     export(app, ctx);
     filter(app, ctx);
     resize(app, ctx);
+    rotate(app, ctx);
+}
+
+/// Rotation libre : angle au degré près (glisser, taper, ou boutons ±90°).
+fn rotate(app: &mut App, ctx: &egui::Context) {
+    let Some(mut angle) = app.dialogs.rotate else { return };
+    let lang = app.lang.clone();
+    let (mut open, mut ok) = (true, false);
+    ui_kit::dialog(
+        ctx,
+        "rotate",
+        ph::ARROW_CLOCKWISE,
+        &lang.t("rotate.title"),
+        &mut open,
+        |ui| {
+            ui.horizontal(|ui| {
+                ui.label(Text::Label.rich(lang.t("rotate.angle")).color(tk::TEXT_SECONDARY));
+                ui.add(egui::Slider::new(&mut angle, -180.0..=180.0).suffix("°").step_by(0.1));
+            });
+            ui.label(Text::Caption.rich(lang.t("rotate.help")).color(tk::TEXT_MUTED));
+        },
+        |ui| {
+            if ui_kit::button(ui, &lang.t("rotate.apply"), ButtonKind::Primary).clicked() {
+                ok = true;
+            }
+        },
+    );
+    if ok {
+        if let Some(ed) = app.editor.as_mut() {
+            ed.rotate_free(angle);
+        }
+        app.canvas.fit = true;
+    }
+    app.dialogs.rotate = (open && !ok).then_some(angle);
 }
 
 fn new_doc(app: &mut App, ctx: &egui::Context) {

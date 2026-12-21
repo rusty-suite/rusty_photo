@@ -43,23 +43,65 @@ pub struct Params {
     pub amplify: f32,
     /// Niveaux de la pyramide (plus = mouvements plus larges, moins de bruit).
     pub levels: u32,
+    /// Calcul sur la luminance seule, rendu en noir et blanc : moins de bruit de couleur,
+    /// mouvements plus lisibles.
+    pub grayscale: bool,
+}
+
+/// Ce que devient l'image hors du sujet (quand un masque de sujet est donné).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Outside {
+    /// Image d'origine, sans amplification.
+    Keep,
+    /// Assombrie, pour que le sujet ressorte.
+    Darken,
+    /// En niveaux de gris.
+    Gray,
+    /// Remplacée par une couleur unie (fond retiré).
+    Color([u8; 3]),
 }
 
 impl Params {
     /// Réglage pour faire ressortir le pouls (couleur de la peau, 48 à 180 battements/min).
-    pub const PULSE: Params = Params { mode: Mode::Color, low_hz: 0.8, high_hz: 3.0, amplify: 50.0, levels: 4 };
-    /// Réglage pour la respiration et les mouvements lents.
-    pub const BREATHING: Params = Params { mode: Mode::Motion, low_hz: 0.15, high_hz: 0.6, amplify: 15.0, levels: 4 };
-    /// Réglage pour des vibrations de machine (selon la cadence de la vidéo).
-    pub const VIBRATION: Params = Params { mode: Mode::Motion, low_hz: 5.0, high_hz: 15.0, amplify: 20.0, levels: 3 };
+    pub const PULSE: Params = Params { mode: Mode::Color, low_hz: 0.8, high_hz: 3.0, amplify: 50.0, levels: 4, grayscale: false };
 }
 
-/// Clip amplifié (même taille et mêmes durées que l'original). `progress` reçoit 0 à 1.
+/// Clip amplifié (même taille et mêmes durées que l'original), sans sujet : l'image
+/// entière. `progress` reçoit 0 à 1. (L'interface passe toujours par `magnify_masked`.)
+#[cfg(test)]
 pub fn magnify(clip: &Clip, p: &Params, progress: &dyn Fn(f32)) -> Clip {
+    magnify_masked(clip, p, None, Outside::Keep, progress)
+}
+
+/// Comme [`magnify`], limité au sujet : `masks` donne pour chaque image la place du sujet
+/// (0 = dehors, 255 = dedans, bords adoucis ; même taille que les images). Hors du sujet,
+/// l'image devient ce que dit `outside`.
+pub fn magnify_masked(clip: &Clip, p: &Params, masks: Option<&[image::GrayImage]>, outside: Outside, progress: &dyn Fn(f32)) -> Clip {
     let n = clip.len();
     if n < 3 {
         return clip.clone();
     }
+    // Noir et blanc : les trois canaux reçoivent la luminance (le calcul et le rendu suivent).
+    let gray_clip;
+    let clip = if p.grayscale {
+        gray_clip = Clip {
+            frames: clip
+                .frames
+                .iter()
+                .map(|f| {
+                    let mut g = f.image.as_ref().clone();
+                    for px in g.pixels_mut() {
+                        let l = crate::filters::luma(px[0] as f32, px[1] as f32, px[2] as f32).round().clamp(0.0, 255.0) as u8;
+                        *px = image::Rgba([l, l, l, px[3]]);
+                    }
+                    Frame { image: Arc::new(g), delay_ms: f.delay_ms }
+                })
+                .collect(),
+        };
+        &gray_clip
+    } else {
+        clip
+    };
     let fps = clip.fps();
     let (w, h) = clip.size();
     let ww = w.min(WORK_WIDTH).max(1);
@@ -98,12 +140,24 @@ pub fn magnify(clip: &Clip, p: &Params, progress: &dyn Fn(f32)) -> Clip {
         .frames
         .iter()
         .zip(added)
-        .map(|(f, add)| {
+        .enumerate()
+        .map(|(i, (f, add))| {
             let add = image::imageops::resize(&add, w, h, FilterType::Triangle);
+            let mask = masks.and_then(|m| m.get(i)).filter(|m| m.dimensions() == (w, h));
             let mut out = f.image.as_ref().clone();
-            for (o, a) in out.pixels_mut().zip(add.pixels()) {
+            for (j, (o, a)) in out.pixels_mut().zip(add.pixels()).enumerate() {
+                // Part du sujet en ce point (1 sans masque).
+                let m = mask.map_or(1.0, |m| m.as_raw()[j] as f32 / 255.0);
+                let orig = [o[0] as f32, o[1] as f32, o[2] as f32];
+                let amp: [f32; 3] = std::array::from_fn(|k| (orig[k] + a[k] * 255.0 * m).clamp(0.0, 255.0));
+                let back: [f32; 3] = match outside {
+                    Outside::Keep => orig,
+                    Outside::Darken => orig.map(|v| v * 0.25),
+                    Outside::Gray => [crate::filters::luma(orig[0], orig[1], orig[2]); 3],
+                    Outside::Color(c) => c.map(|v| v as f32),
+                };
                 for k in 0..3 {
-                    o[k] = (o[k] as f32 + a[k] * 255.0).round().clamp(0.0, 255.0) as u8;
+                    o[k] = (amp[k] * m + back[k] * (1.0 - m)).round().clamp(0.0, 255.0) as u8;
                 }
             }
             Frame { image: Arc::new(out), delay_ms: f.delay_ms }
@@ -329,7 +383,31 @@ mod tests {
             let v: Vec<u8> = c.frames.iter().map(|fr| fr.image.get_pixel(32, 16)[0]).collect();
             v.iter().max().unwrap() - v.iter().min().unwrap()
         };
-        let out = magnify(&clip, &Params { mode: Mode::Motion, low_hz: 2.0, high_hz: 4.0, amplify: 10.0, levels: 3 }, &|_| {});
+        let out = magnify(&clip, &Params { mode: Mode::Motion, low_hz: 2.0, high_hz: 4.0, amplify: 10.0, levels: 3, grayscale: false }, &|_| {});
         assert!(swing(&out) > swing(&clip) * 2, "mouvement amplifié : {} contre {}", swing(&out), swing(&clip));
+    }
+
+    #[test]
+    fn amplification_stays_inside_the_subject_and_background_can_be_replaced() {
+        let clip = pulsing(1.25, 25.0, 4.0, 3.0);
+        let (w, h) = clip.size();
+        // Sujet : moitié gauche de l'image.
+        let mask = image::GrayImage::from_fn(w, h, |x, _| image::Luma([if x < w / 2 { 255 } else { 0 }]));
+        let masks = vec![mask; clip.len()];
+        let out = magnify_masked(&clip, &Params { amplify: 20.0, ..Params::PULSE }, Some(&masks), Outside::Color([0, 0, 255]), &|_| {});
+        let range_at = |x: u32| {
+            let g: Vec<u8> = out.frames.iter().map(|f| f.image.get_pixel(x, 12)[1]).collect();
+            g.iter().max().unwrap() - g.iter().min().unwrap()
+        };
+        assert!(range_at(4) > 10, "sujet amplifié");
+        assert_eq!(out.frames[5].image.get_pixel(w - 2, 12).0, [0, 0, 255, 255], "fond remplacé par la couleur");
+    }
+
+    #[test]
+    fn grayscale_mode_renders_in_black_and_white() {
+        let clip = pulsing(1.25, 25.0, 4.0, 3.0);
+        let out = magnify(&clip, &Params { grayscale: true, ..Params::PULSE }, &|_| {});
+        let p = out.frames[3].image.get_pixel(5, 5);
+        assert!(p[0] == p[1] && p[1] == p[2], "gris : {p:?}");
     }
 }
