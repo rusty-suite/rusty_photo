@@ -62,6 +62,44 @@ pub struct InvestigationState {
     /// Lecture des données cachées : en cours, puis résultat.
     hidden_rx: Option<Receiver<Hidden>>,
     hidden: Option<Hidden>,
+    /// Zoom de la visionneuse, et vue agrandie à toute la fenêtre.
+    zoom: rusty_ui::ZoomState,
+    fullscreen: bool,
+}
+
+/// Vue choisie, calculée en pleine taille (pour l'enregistrer).
+fn full_view(app: &mut App, view: Option<View>) -> Option<image::RgbaImage> {
+    let orig = original(app);
+    let full = app.editor.as_ref()?.doc.composite();
+    Some(match view {
+        Some(v @ (View::UnderAlpha | View::BitPlane { .. })) => v.apply(orig.as_deref().unwrap_or(&full)),
+        Some(v) => v.apply(&full),
+        None => full,
+    })
+}
+
+/// Enregistre la vue affichée, en pleine taille, au format choisi (selon l'extension).
+fn save_view(app: &mut App, view: Option<View>) {
+    let lang = app.lang.clone();
+    let mut dialog = app.file_dialog().set_file_name(concat!("view", ".png"));
+    for f in crate::io::Export::ALL.iter().filter(|f| **f != crate::io::Export::Project) {
+        dialog = dialog.add_filter(f.label(), &[f.extension()]);
+    }
+    let Some(path) = dialog.save_file() else { return };
+    let Some(format) = crate::io::Export::from_path(&path) else {
+        app.toasts.push(Tone::Error, lang.t("file.save_failed"), path.display().to_string());
+        return;
+    };
+    let Some(img) = full_view(app, view) else { return };
+    let doc = crate::doc::Document::from_image(img, "view");
+    match crate::io::save(&doc, &path, format) {
+        Ok(()) => {
+            app.toasts.push(Tone::Success, lang.t("file.saved"), path.display().to_string());
+        }
+        Err(e) => {
+            app.toasts.push(Tone::Error, lang.t("file.save_failed"), e);
+        }
+    }
 }
 
 /// Résultat de « Lire les données cachées ».
@@ -531,24 +569,59 @@ fn viewer(app: &mut App, ui: &mut egui::Ui) {
         app.investigation.view_tex = Some((tex, view, rev));
     }
     let Some((tex, _, _)) = &app.investigation.view_tex else { return };
-    let size = tex.size_vec2();
-    let k = (ui.available_width() / size.x).min(1.0);
-    // Fond choisi derrière l'image (zones transparentes, ou vue « sous la transparence »).
-    let (rect, _) = ui.allocate_exact_size(size * k, egui::Sense::hover());
-    super::canvas::paint_backdrop(&ui.painter_at(rect), rect, app.tools.backdrop, app.tools.backdrop_color);
-    let resp = ui.put(rect, egui::Image::new((tex.id(), size * k)));
-    // Zones copiées-collées entourées sur l'image d'origine.
-    if view.is_none() {
-        if let Some(d) = app.investigation.deep.as_ref() {
-            let scale = resp.rect.width() / ed.doc.width as f32;
-            for c in &d.copies {
-                let [x, y, w, h] = c.rect;
-                let r = egui::Rect::from_min_size(resp.rect.min + egui::vec2(x as f32 * scale, y as f32 * scale), egui::vec2(w as f32 * scale, h as f32 * scale));
-                ui.painter().rect_stroke(r, 0.0, egui::Stroke::new(2.0, tk::DANGER), egui::StrokeKind::Outside);
-                let r2 = r.translate(egui::vec2(c.shift.0 as f32 * scale, c.shift.1 as f32 * scale));
-                ui.painter().rect_stroke(r2, 0.0, egui::Stroke::new(2.0, tk::WARNING), egui::StrokeKind::Outside);
-            }
+    let (tid, size, doc_w) = (tex.id(), tex.size_vec2(), ed.doc.width as f32);
+    let mut save = false;
+    ui.horizontal(|ui| {
+        let st = &mut app.investigation;
+        let icon = if st.fullscreen { ph::CORNERS_IN } else { ph::CORNERS_OUT };
+        if ui_kit::icon_button(ui, icon, &lang.t("view.fullscreen")).clicked() {
+            st.fullscreen = !st.fullscreen;
         }
+        if ui_kit::icon_button(ui, ph::FLOPPY_DISK, &lang.t("view.save")).clicked() {
+            save = true;
+        }
+        ui.label(Text::Caption.rich(lang.t("view.zoom_hint")).color(tk::TEXT_MUTED));
+    });
+    let backdrop = (app.tools.backdrop, app.tools.backdrop_color);
+    let copies: Vec<CopyZone> = if view.is_none() { app.investigation.deep.as_ref().map(|d| d.copies.clone()).unwrap_or_default() } else { vec![] };
+    // Image zoomable ; zones copiées-collées entourées par-dessus (suivent le zoom).
+    let draw = |ui: &mut egui::Ui, zoom: &mut rusty_ui::ZoomState, height: f32| {
+        let (resp, img) = rusty_ui::zoomable_image(ui, tid, size, height, zoom, |painter, r| super::canvas::paint_backdrop(painter, r, backdrop.0, backdrop.1));
+        let painter = ui.painter_at(resp.rect);
+        let scale = img.width() / doc_w;
+        for c in &copies {
+            let [x, y, w, h] = c.rect;
+            let r = egui::Rect::from_min_size(img.min + egui::vec2(x as f32 * scale, y as f32 * scale), egui::vec2(w as f32 * scale, h as f32 * scale));
+            painter.rect_stroke(r, 0.0, egui::Stroke::new(2.0, tk::DANGER), egui::StrokeKind::Outside);
+            let r2 = r.translate(egui::vec2(c.shift.0 as f32 * scale, c.shift.1 as f32 * scale));
+            painter.rect_stroke(r2, 0.0, egui::Stroke::new(2.0, tk::WARNING), egui::StrokeKind::Outside);
+        }
+    };
+    let st = &mut app.investigation;
+    if st.fullscreen {
+        let screen = ui.ctx().screen_rect();
+        let zoom = &mut st.zoom;
+        let mut close = false;
+        egui::Area::new(egui::Id::new("inv_fullscreen")).order(egui::Order::Foreground).fixed_pos(screen.min).show(ui.ctx(), |ui| {
+            ui.set_min_size(screen.size());
+            ui.painter().rect_filled(screen, 0.0, tk::BG_WINDOW);
+            egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                ui.set_width(screen.width() - 24.0);
+                if ui_kit::icon_button(ui, ph::CORNERS_IN, &lang.t("view.fullscreen")).clicked() {
+                    close = true;
+                }
+                draw(ui, zoom, screen.height() - 70.0);
+            });
+        });
+        if close || ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            st.fullscreen = false;
+        }
+    } else {
+        let height = (ui.available_height() - 8.0).clamp(280.0, 900.0);
+        draw(ui, &mut st.zoom, height);
+    }
+    if save {
+        save_view(app, view);
     }
 }
 

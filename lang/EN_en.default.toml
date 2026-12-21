@@ -57,6 +57,7 @@ selection_to_layer = "Copy the selection to a new layer"
 delete_pixels = "Delete the selected pixels (Del)"
 crop_to_selection = "Crop to the selection"
 filters = "Filters"
+rotate_free = "Free rotation…"
 
 [tool]
 measure = "Measure: length and angle, in real units after calibration (R)"
@@ -228,6 +229,9 @@ gain = "Gain"
 quality = "JPEG quality"
 channel = "Channel"
 bit = "Bit"
+fullscreen = "Full screen (Esc to leave)"
+save = "Save this view as an image (full size)"
+zoom_hint = "Wheel: zoom · drag: move · double-click: fit"
 
 [inv]
 intro = "What this image reveals: metadata, AI generator clues, GPS position, embedded thumbnail, hidden data, and analysis views."
@@ -555,3 +559,9 @@ compressor = "Compressor or motor (2900 rpm)"
 pipes = "Pipes and ducts"
 speaker_bass = "Loudspeaker, music bass"
 guitar_string = "Guitar string"
+
+[rotate]
+title = "Free rotation"
+angle = "Angle"
+help = "Clockwise. The canvas grows to keep the whole image; the added corners are transparent."
+apply = "Rotate"

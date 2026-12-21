@@ -57,6 +57,7 @@ selection_to_layer = "Copier la sélection dans un nouveau calque"
 delete_pixels = "Effacer les pixels sélectionnés (Suppr)"
 crop_to_selection = "Recadrer sur la sélection"
 filters = "Filtres"
+rotate_free = "Rotation libre…"
 
 [tool]
 measure = "Mesure : longueur et angle, en unité réelle après étalonnage (R)"
@@ -228,6 +229,9 @@ gain = "Amplification"
 quality = "Qualité JPEG"
 channel = "Canal"
 bit = "Bit"
+fullscreen = "Plein écran (Échap pour sortir)"
+save = "Enregistrer cette vue en image (pleine taille)"
+zoom_hint = "Molette : zoom · glisser : déplacer · double-clic : ajuster"
 
 [inv]
 intro = "Ce que l'image révèle : métadonnées, indices de générateur d'IA, position GPS, miniature intégrée, données cachées, et vues d'analyse."
@@ -555,3 +559,9 @@ compressor = "Compresseur ou moteur (2900 tr/min)"
 pipes = "Tuyaux et gaines"
 speaker_bass = "Haut-parleur, basses de la musique"
 guitar_string = "Corde de guitare"
+
+[rotate]
+title = "Rotation libre"
+angle = "Angle"
+help = "Dans le sens des aiguilles d'une montre. La toile s'agrandit pour garder toute l'image ; les coins ajoutés sont transparents."
+apply = "Tourner"

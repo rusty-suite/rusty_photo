@@ -42,6 +42,9 @@ injections de prompt).
   bruit, carte du mouvement) et **Révélateur** qui amplifie les mouvements et couleurs
   invisibles à l'œil (vibrations, respiration, pouls). Les vidéos sont lues par les
   bibliothèques FFmpeg (LGPL), téléchargées une fois avec accord, sans programme lancé.
+- **Révélateur** : aperçu en direct, sujet suivi ou détouré par l'IA, fond retiré,
+  catalogue de réglages (moteurs, pompes, respiration, pouls…) avec la cadence de caméra
+  nécessaire ; export AVI, GIF, APNG ou suites d'images.
 - **Ouvrir avec Rusty Photo** depuis l'explorateur, ou programme par défaut.
 - **Investigation** :
   - métadonnées EXIF (appareil, réglages), position GPS, XMP, IPTC, profil de couleur,

@@ -8,6 +8,18 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+### Ajouté
+- Vidéo : passage choisi sur une barre à deux poignées (nouveau sélecteur du kit), joué en boucle et utilisé par la découpe, l'analyse et le révélateur ; zoom à la molette et déplacement ; plein écran ; rotation (90°, 180°) et miroir.
+- Export des vidéos au format choisi depuis chaque page vidéo : AVI (MJPEG, lisible partout, vérifié par FFmpeg), GIF animé, PNG animé sans perte, suites d'images PNG ou JPEG.
+- Enquête vidéo : toutes les vues d'enquête (bruit, niveau d'erreur JPEG, contours, spectre…) appliquées image par image pendant la lecture ; export de la vidéo filtrée et des mesures image par image (CSV).
+- Révélateur : aperçu en direct mis à jour tout seul à chaque réglage, calcul en pleine qualité séparé ; mode noir et blanc ; amplification jusqu'à 500 × ; catalogue de réglages (ouvrages, respiration adulte et bébé, pouls, tremblement, coque de bateau, moteur au ralenti, ventilateur, pompe, compresseur, tuyaux, haut-parleur, corde de guitare) avec la cadence de caméra nécessaire et la fréquence apparente quand la caméra est trop lente ; sujet tracé puis suivi d'une image à l'autre, ou détecté par l'IA de détourage, l'amplification restant sur le sujet ; hors du sujet : inchangé, assombri, noir et blanc ou couleur unie (fond retiré) ; spectre mesuré sur le sujet.
+- Enquête image : visionneuse zoomable, plein écran, et enregistrement de la vue affichée en pleine taille au format choisi.
+- Éditeur : rotation libre d'un angle quelconque, toile agrandie pour tout garder.
+
+### Modifié
+- Zones copiées-collées : chaque paire de blocs est vérifiée pixel à pixel, les zones sont regroupées d'un seul tenant et les textures répétitives (carrelage, tissu) ne sont plus signalées ; chaque zone est détaillée (position, taille, décalage, blocs vérifiés).
+- Points jaunes d'imprimante : seuls les points sur fond clair comptent, et un code de suivi n'est annoncé que si les points forment une grille régulière (écart et part des points indiqués). Un grand nombre de points jaunes isolés sans grille n'est plus présenté comme un code de suivi.
+
 ## [0.5.0] - 2026-12-20
 
 ### Ajouté

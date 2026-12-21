@@ -57,6 +57,7 @@ selection_to_layer = "Copia la selezione in un nuovo livello"
 delete_pixels = "Cancella i pixel selezionati (Canc)"
 crop_to_selection = "Ritaglia sulla selezione"
 filters = "Filtri"
+rotate_free = "Rotazione libera…"
 
 [tool]
 measure = "Misura: lunghezza e angolo, in unità reali dopo la taratura (R)"
@@ -228,6 +229,9 @@ gain = "Amplificazione"
 quality = "Qualità JPEG"
 channel = "Canale"
 bit = "Bit"
+fullscreen = "Schermo intero (Esc per uscire)"
+save = "Salva questa vista come immagine (dimensione piena)"
+zoom_hint = "Rotellina: zoom · trascina: sposta · doppio clic: adatta"
 
 [inv]
 intro = "Cosa rivela l'immagine: metadati, indizi di generatori IA, posizione GPS, miniatura incorporata, dati nascosti e viste di analisi."
@@ -555,3 +559,9 @@ compressor = "Compressore o motore (2900 giri/min)"
 pipes = "Tubi e condotti"
 speaker_bass = "Altoparlante, bassi della musica"
 guitar_string = "Corda di chitarra"
+
+[rotate]
+title = "Rotazione libera"
+angle = "Angolo"
+help = "In senso orario. La tela si allarga per tenere tutta l'immagine; gli angoli aggiunti sono trasparenti."
+apply = "Ruota"

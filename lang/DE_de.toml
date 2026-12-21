@@ -57,6 +57,7 @@ selection_to_layer = "Auswahl in neue Ebene kopieren"
 delete_pixels = "Ausgewählte Pixel löschen (Entf)"
 crop_to_selection = "Auf Auswahl zuschneiden"
 filters = "Filter"
+rotate_free = "Freie Drehung…"
 
 [tool]
 measure = "Messen: Länge und Winkel, nach Kalibrierung in echten Einheiten (R)"
@@ -228,6 +229,9 @@ gain = "Verstärkung"
 quality = "JPEG-Qualität"
 channel = "Kanal"
 bit = "Bit"
+fullscreen = "Vollbild (Esc zum Verlassen)"
+save = "Diese Ansicht als Bild speichern (volle Grösse)"
+zoom_hint = "Mausrad: Zoom · Ziehen: verschieben · Doppelklick: einpassen"
 
 [inv]
 intro = "Was dieses Bild verrät: Metadaten, Hinweise auf KI-Generatoren, GPS-Position, eingebettete Vorschau, versteckte Daten und Analyseansichten."
@@ -555,3 +559,9 @@ compressor = "Kompressor oder Motor (2900 U/min)"
 pipes = "Rohre und Leitungen"
 speaker_bass = "Lautsprecher, Bässe der Musik"
 guitar_string = "Gitarrensaite"
+
+[rotate]
+title = "Freie Drehung"
+angle = "Winkel"
+help = "Im Uhrzeigersinn. Die Leinwand wird grösser, damit das ganze Bild bleibt; die hinzugefügten Ecken sind transparent."
+apply = "Drehen"
