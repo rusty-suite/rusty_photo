@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.6.0] - 2026-12-21
+
 ### Ajouté
 - Vidéo : passage choisi sur une barre à deux poignées (nouveau sélecteur du kit), joué en boucle et utilisé par la découpe, l'analyse et le révélateur ; zoom à la molette et déplacement ; plein écran ; rotation (90°, 180°) et miroir.
 - Export des vidéos au format choisi depuis chaque page vidéo : AVI (MJPEG, lisible partout, vérifié par FFmpeg), GIF animé, PNG animé sans perte, suites d'images PNG ou JPEG.

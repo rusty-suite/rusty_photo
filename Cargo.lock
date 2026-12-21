@@ -3879,7 +3879,7 @@ dependencies = [
 
 [[package]]
 name = "rusty_photo"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "ab_glyph",
  "eframe",
