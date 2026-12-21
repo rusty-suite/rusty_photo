@@ -8,6 +8,8 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.7.0] - 2026-12-22
+
 ### Ajouté
 - Révélateur en studio guidé (quoi révéler, sujet, isoler, résultat) avec un grand lecteur et une section « Avancé ».
 - Sujet : visage détecté et suivi (UltraFace), personne détourée (MODNet), objet désigné par des clics (MobileSAM, clic gauche sujet, clic droit fond), rectangle suivi au dixième de pixel ; retouche au pinceau (ajouter / retirer) reportée sur toutes les images en suivant le sujet ; calque coloré du sujet sur l'original.
