@@ -9,8 +9,11 @@
 //!   coupures, régularité du rythme).
 
 pub mod analysis;
+pub mod export;
 pub mod ffmpeg;
 pub mod magnify;
+pub mod presets;
+pub mod track;
 
 use image::{AnimationDecoder, RgbaImage};
 use std::path::Path;
@@ -59,17 +62,32 @@ impl Clip {
         self.len() as f32 * 1000.0 / d as f32
     }
 
-    /// Image affichée à l'instant `t_ms` (boucle à la fin).
+    /// Image affichée à l'instant `t_ms` (boucle à la fin) ; tests seulement, la lecture passe
+    /// par `frame_at_in`.
+    #[cfg(test)]
     pub fn frame_at(&self, t_ms: u64) -> usize {
-        let total = self.duration_ms().max(1);
-        let mut t = t_ms % total;
-        for (i, f) in self.frames.iter().enumerate() {
+        self.frame_at_in(0, self.len().saturating_sub(1), 0, t_ms)
+    }
+
+    /// Image à l'instant `elapsed_ms` d'une lecture en boucle du passage `start..=end`,
+    /// commencée à l'image `from` (chaque image garde sa durée).
+    pub fn frame_at_in(&self, start: usize, end: usize, from: usize, elapsed_ms: u64) -> usize {
+        if self.is_empty() {
+            return 0;
+        }
+        let end = end.min(self.len() - 1);
+        let start = start.min(end);
+        let span = &self.frames[start..=end];
+        let total: u64 = span.iter().map(|f| f.delay_ms as u64).sum::<u64>().max(1);
+        let offset: u64 = span[..from.clamp(start, end) - start].iter().map(|f| f.delay_ms as u64).sum();
+        let mut t = (offset + elapsed_ms) % total;
+        for (i, f) in span.iter().enumerate() {
             if t < f.delay_ms as u64 {
-                return i;
+                return start + i;
             }
             t -= f.delay_ms as u64;
         }
-        self.len().saturating_sub(1)
+        end
     }
 
     /// Garde les images `start..=end` (couper le début et la fin).
@@ -91,6 +109,36 @@ impl Clip {
 
     pub fn reverse(&mut self) {
         self.frames.reverse();
+    }
+
+    /// Tourne toutes les images d'un quart de tour (`quarters` : 1 = 90° à droite, 2 = 180°,
+    /// 3 = 90° à gauche).
+    pub fn rotate(&mut self, quarters: u8) {
+        for f in &mut self.frames {
+            let img = f.image.as_ref();
+            f.image = Arc::new(match quarters % 4 {
+                1 => image::imageops::rotate90(img),
+                2 => image::imageops::rotate180(img),
+                3 => image::imageops::rotate270(img),
+                _ => continue,
+            });
+        }
+    }
+
+    /// Miroir horizontal (gauche-droite) ou vertical (haut-bas) de toutes les images.
+    pub fn flip(&mut self, horizontal: bool) {
+        for f in &mut self.frames {
+            f.image = Arc::new(if horizontal { image::imageops::flip_horizontal(f.image.as_ref()) } else { image::imageops::flip_vertical(f.image.as_ref()) });
+        }
+    }
+
+    /// Copie des images `start..=end` (un passage), sans toucher au clip.
+    pub fn slice(&self, start: usize, end: usize) -> Clip {
+        if self.is_empty() {
+            return Clip::default();
+        }
+        let end = end.min(self.len() - 1);
+        Clip { frames: self.frames[start.min(end)..=end].to_vec() }
     }
 
     /// Ajoute un autre clip à la suite ; ses images sont mises à la taille de ce clip.
@@ -238,6 +286,22 @@ mod tests {
         RgbaImage::from_pixel(4, 4, Rgba([1, 2, 3, 255])).write_to(&mut png, image::ImageFormat::Png).unwrap();
         let clip = decode(&png.into_inner(), "png").unwrap();
         assert_eq!(clip.len(), 1);
+    }
+
+    #[test]
+    fn rotation_flip_and_slice() {
+        let mut c = moving_square(4, 40, 20);
+        let first = c.frames[0].image.get_pixel(0, 0).0;
+        c.rotate(1);
+        assert_eq!(c.size(), (20, 40), "quart de tour : largeur et hauteur échangées");
+        assert_eq!(c.frames[0].image.get_pixel(19, 0).0, first, "coin haut-gauche → haut-droit");
+        c.rotate(3);
+        assert_eq!(c.size(), (40, 20), "retour à l'orientation d'origine");
+        c.flip(true);
+        assert_eq!(c.frames[0].image.get_pixel(39, 0).0, first);
+        let s = c.slice(1, 2);
+        assert_eq!(s.len(), 2);
+        assert_eq!(c.len(), 4, "le clip d'origine reste entier");
     }
 
     #[test]
