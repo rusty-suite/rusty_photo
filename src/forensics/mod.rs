@@ -14,6 +14,7 @@ pub mod injection;
 pub mod metadata;
 pub mod noise;
 pub mod patterns;
+pub mod printer;
 pub mod stats;
 pub mod views;
 pub mod watermark;

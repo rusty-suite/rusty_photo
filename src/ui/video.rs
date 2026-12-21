@@ -16,14 +16,32 @@ use std::sync::Arc;
 /// Largeur maximale des images décodées (mémoire : une vidéo est gardée entière).
 pub const DECODE_WIDTH: u32 = 640;
 
-/// Lecture : image affichée, lecture en cours, et repère de temps du démarrage.
+/// Lecture : image affichée, passage joué en boucle, zoom, plein écran.
 #[derive(Default)]
 pub struct Player {
     pub frame: usize,
     pub playing: bool,
     /// (instant de démarrage en secondes, image de départ).
     started: Option<(f64, usize)>,
-    texture: Option<(egui::TextureHandle, usize, u64)>,
+    /// Passage choisi (premier et dernier numéro d'image) : joué en boucle, et utilisé par
+    /// la découpe, l'analyse et le révélateur. `None` : tout le clip.
+    pub range: Option<(usize, usize)>,
+    pub zoom: rusty_ui::ZoomState,
+    /// Vue agrandie à toute la fenêtre.
+    pub fullscreen: bool,
+    /// Texture affichée : image, révision du clip, vue d'enquête appliquée.
+    texture: Option<(egui::TextureHandle, usize, u64, Option<crate::forensics::views::View>)>,
+}
+
+impl Player {
+    /// Passage choisi, borné au clip (tout le clip par défaut).
+    pub fn span(&self, len: usize) -> (usize, usize) {
+        let last = len.saturating_sub(1);
+        match self.range {
+            Some((a, b)) => (a.min(last), b.min(last).max(a.min(last))),
+            None => (0, last),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -35,8 +53,6 @@ pub struct VideoState {
     /// Change à chaque nouveau clip (textures et résultats à recalculer).
     pub revision: u64,
     pub player: Player,
-    /// Bornes de découpe (images gardées) en cours de réglage.
-    pub trim: (usize, usize),
     pub speed: f32,
     /// Décodage d'une vidéo en cours : images lues, résultat.
     loading: Option<(PathBuf, Arc<AtomicU64>, Receiver<Result<video::ffmpeg::Video, String>>)>,
@@ -44,6 +60,8 @@ pub struct VideoState {
     ask_ffmpeg: Option<PathBuf>,
     ffmpeg_progress: Arc<AtomicU64>,
     ffmpeg_rx: Option<(PathBuf, Receiver<Result<(), String>>)>,
+    /// Format d'export choisi (index dans `video::export::Format::ALL`).
+    pub export_format: usize,
     /// Le prochain clip ouvert s'ajoute à la suite du clip ouvert (au lieu de le remplacer).
     pub append_next: bool,
     pub investigation: super::video_investigation::State,
@@ -83,7 +101,6 @@ pub fn open_append(app: &mut App, path: &Path) {
 /// Remplace le clip ouvert.
 pub fn set_clip(app: &mut App, clip: Clip, path: Option<PathBuf>, metadata: Vec<(String, String)>, truncated: bool) {
     let v = &mut app.video;
-    v.trim = (0, clip.len().saturating_sub(1));
     v.speed = 1.0;
     v.clip = Some(clip);
     v.path = path;
@@ -259,56 +276,176 @@ pub fn empty_or_loading(app: &mut App, ui: &mut egui::Ui) -> bool {
     true
 }
 
+/// Fond derrière l'image du lecteur (choisi dans les outils).
+pub type Backdrop = (super::canvas::Backdrop, [u8; 3]);
+
 /// Lecteur : image courante (ou celle d'un autre clip, par exemple le résultat amplifié),
-/// lecture / pause, barre de temps. Renvoie le rectangle de l'image affichée.
-pub fn player(ui: &mut egui::Ui, id: &str, clip: &Clip, rev: u64, p: &mut Player, max_height: f32) -> egui::Rect {
+/// avec la vue d'enquête `view` appliquée à chaque image si elle est donnée ; zoom à la
+/// molette, barre du passage en boucle et curseur de lecture, plein écran. Renvoie le
+/// rectangle de l'image affichée (pour y dessiner des repères).
+pub fn player(ui: &mut egui::Ui, id: &str, clip: &Clip, rev: u64, p: &mut Player, height: f32, view: Option<crate::forensics::views::View>, backdrop: Backdrop) -> egui::Rect {
     if clip.is_empty() {
         return egui::Rect::NOTHING;
     }
-    let now = ui.input(|i| i.time);
+    advance(ui, clip, p);
+    update_texture(ui, id, clip, rev, p, view);
+    if p.fullscreen {
+        // Plein écran : la vue occupe toute la fenêtre ; Échap ou le bouton la referme.
+        let screen = ui.ctx().screen_rect();
+        let mut rect = egui::Rect::NOTHING;
+        egui::Area::new(egui::Id::new(("video_fullscreen", id))).order(egui::Order::Foreground).fixed_pos(screen.min).show(ui.ctx(), |ui| {
+            ui.set_min_size(screen.size());
+            ui.painter().rect_filled(screen, 0.0, tk::BG_WINDOW);
+            egui::Frame::new().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
+                ui.set_width(screen.width() - 24.0);
+                rect = view_and_controls(ui, clip, p, screen.height() - 110.0, backdrop);
+            });
+        });
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            p.fullscreen = false;
+        }
+        ui.label(Text::Caption.rich("⛶").color(tk::TEXT_MUTED));
+        return rect;
+    }
+    view_and_controls(ui, clip, p, height, backdrop)
+}
+
+/// Avance la lecture (boucle sur le passage choisi).
+fn advance(ui: &egui::Ui, clip: &Clip, p: &mut Player) {
+    let (start, end) = p.span(clip.len());
+    p.frame = p.frame.clamp(start, end);
     if p.playing {
+        let now = ui.input(|i| i.time);
         let (t0, f0) = *p.started.get_or_insert((now, p.frame));
-        let start_ms: u64 = clip.frames[..f0.min(clip.len())].iter().map(|f| f.delay_ms as u64).sum();
-        p.frame = clip.frame_at(start_ms + ((now - t0) * 1000.0) as u64);
+        p.frame = clip.frame_at_in(start, end, f0, ((now - t0) * 1000.0) as u64);
     } else {
         p.started = None;
     }
-    p.frame = p.frame.min(clip.len() - 1);
-    let stale = p.texture.as_ref().is_none_or(|(_, f, r)| *f != p.frame || *r != rev);
-    if stale {
-        let img = &clip.frames[p.frame].image;
-        let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
-        match p.texture.as_mut() {
-            Some((t, f, r)) => {
-                t.set(ci, egui::TextureOptions::LINEAR);
-                *f = p.frame;
-                *r = rev;
-            }
-            None => p.texture = Some((ui.ctx().load_texture(format!("video_{id}"), ci, egui::TextureOptions::LINEAR), p.frame, rev)),
+}
+
+/// Texture de l'image courante (vue d'enquête appliquée), refaite seulement si besoin.
+fn update_texture(ui: &egui::Ui, id: &str, clip: &Clip, rev: u64, p: &mut Player, view: Option<crate::forensics::views::View>) {
+    let stale = p.texture.as_ref().is_none_or(|(_, f, r, v)| *f != p.frame || *r != rev || *v != view);
+    if !stale {
+        return;
+    }
+    let src = &clip.frames[p.frame].image;
+    let shown;
+    let img: &image::RgbaImage = match view {
+        Some(v) => {
+            shown = v.apply(src);
+            &shown
         }
+        None => src,
+    };
+    let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
+    match p.texture.as_mut() {
+        Some((t, f, r, v)) => {
+            t.set(ci, egui::TextureOptions::LINEAR);
+            *f = p.frame;
+            *r = rev;
+            *v = view;
+        }
+        None => p.texture = Some((ui.ctx().load_texture(format!("video_{id}"), ci, egui::TextureOptions::LINEAR), p.frame, rev, view)),
     }
-    let mut rect = egui::Rect::NOTHING;
-    if let Some((t, _, _)) = &p.texture {
-        let size = t.size_vec2();
-        let k = (ui.available_width() / size.x).min(max_height / size.y).min(2.0);
-        rect = ui.image((t.id(), size * k)).rect;
-    }
+}
+
+/// Image zoomable, puis lecture / pause, barre du passage et du curseur, plein écran.
+fn view_and_controls(ui: &mut egui::Ui, clip: &Clip, p: &mut Player, height: f32, backdrop: Backdrop) -> egui::Rect {
+    let Some((tex, _, _, _)) = &p.texture else { return egui::Rect::NOTHING };
+    let (tid, size) = (tex.id(), tex.size_vec2());
+    let (_, rect) = rusty_ui::zoomable_image(ui, tid, size, height.max(120.0), &mut p.zoom, |painter, r| super::canvas::paint_backdrop(painter, r, backdrop.0, backdrop.1));
+    let last = clip.len() - 1;
     ui.horizontal(|ui| {
         let icon = if p.playing { ph::PAUSE } else { ph::PLAY };
         if ui_kit::icon_button(ui, icon, "").clicked() {
             p.playing = !p.playing;
         }
-        let mut f = p.frame;
-        let width = (ui.available_width() - 140.0).max(80.0);
-        ui.spacing_mut().slider_width = width;
-        if ui.add(egui::Slider::new(&mut f, 0..=clip.len() - 1).show_value(false)).changed() {
-            p.frame = f;
-            p.playing = false;
+        let fs_icon = if p.fullscreen { ph::CORNERS_IN } else { ph::CORNERS_OUT };
+        if ui_kit::icon_button(ui, fs_icon, "").clicked() {
+            p.fullscreen = !p.fullscreen;
+        }
+        if p.range.is_some() && ui_kit::icon_button(ui, ph::ARROWS_HORIZONTAL, "").clicked() {
+            p.range = None;
         }
         let t: u64 = clip.frames[..p.frame].iter().map(|f| f.delay_ms as u64).sum();
-        ui.label(Text::Caption.rich(format!("{} / {}  ·  {:.1} s", p.frame + 1, clip.len(), t as f64 / 1000.0)).color(tk::TEXT_SECONDARY));
+        let (start, end) = p.span(clip.len());
+        ui.label(Text::Caption.rich(format!("{} / {}  ·  {:.2} s  ·  [{} – {}]", p.frame + 1, clip.len(), t as f64 / 1000.0, start + 1, end + 1)).color(tk::TEXT_SECONDARY));
     });
+    // Barre : poignées du passage en boucle, curseur de lecture.
+    let (start, end) = p.span(clip.len());
+    let mut range = (start as f64, end as f64);
+    let mut head = p.frame as f64;
+    let (_, change) = rusty_ui::range_slider(ui, "video_range", &mut range, (0.0, last.max(1) as f64), 1.0, Some(&mut head));
+    if change.range {
+        let r = (range.0 as usize, range.1 as usize);
+        p.range = if r == (0, last) { None } else { Some(r) };
+        p.started = None;
+    }
+    if change.playhead {
+        p.frame = head as usize;
+        p.playing = false;
+    }
     rect
+}
+
+/// Ce qu'on exporte depuis une page vidéo.
+#[derive(Clone, Copy)]
+pub enum ExportSource {
+    /// Le clip ouvert (le passage choisi s'il y en a un).
+    Clip,
+    /// Le passage choisi, avec la vue d'enquête appliquée à chaque image.
+    Filtered(crate::forensics::views::View),
+    /// Le résultat du révélateur.
+    Revealed,
+}
+
+/// Clip à exporter, prêt (vue appliquée s'il le faut).
+fn export_clip(app: &App, src: ExportSource) -> Option<Clip> {
+    let clip = app.video.clip.as_ref()?;
+    let (a, b) = app.video.player.span(clip.len());
+    match src {
+        ExportSource::Clip => Some(clip.slice(a, b)),
+        ExportSource::Filtered(v) => {
+            let mut c = clip.slice(a, b);
+            for f in &mut c.frames {
+                f.image = Arc::new(v.apply(&f.image));
+            }
+            Some(c)
+        }
+        ExportSource::Revealed => super::revealer::result(app).cloned(),
+    }
+}
+
+/// Choix du format et bouton « Exporter » (GIF, APNG, AVI, suites PNG ou JPEG).
+pub fn export_row(app: &mut App, ui: &mut egui::Ui, src: ExportSource) {
+    use crate::video::export::Format;
+    let lang = app.lang.clone();
+    let mut go = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(Text::Label.rich(lang.t("vexport.label")).color(tk::TEXT_SECONDARY));
+        let labels: Vec<String> = Format::ALL.iter().map(|f| lang.t(f.key())).collect();
+        ui_kit::select(ui, ("vexport", ui.id()), &mut app.video.export_format, &labels);
+        go = ui_kit::button_icon(ui, ph::EXPORT, &lang.t("vexport.go"), ButtonKind::Primary).clicked();
+    });
+    if !go {
+        return;
+    }
+    let format = Format::ALL[app.video.export_format.min(Format::ALL.len() - 1)];
+    let Some(clip) = export_clip(app, src) else { return };
+    let target = match format.extension() {
+        Some(ext) => app.file_dialog().add_filter(ext.to_uppercase(), &[ext]).set_file_name(format!("{}.{ext}", lang.t("vexport.default_name"))).save_file(),
+        None => app.file_dialog().pick_folder(),
+    };
+    let Some(path) = target else { return };
+    match crate::video::export::export(&clip, format, &path) {
+        Ok(n) => {
+            app.toasts.push(Tone::Success, lang.tf("vexport.done", &[("count", &n.to_string())]), path.display().to_string());
+        }
+        Err(e) => {
+            app.toasts.push(Tone::Error, lang.t("file.save_failed"), e);
+        }
+    }
 }
 
 /// Envoie une image du clip vers l'éditeur d'images (nouvel onglet).

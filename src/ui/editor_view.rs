@@ -229,6 +229,10 @@ fn menus(app: &mut App, ui: &mut egui::Ui) {
             ed.flip(false);
             ui.close_menu();
         }
+        if ui.button(lang.t("menu.rotate_free")).clicked() {
+            app.dialogs.open_rotate();
+            ui.close_menu();
+        }
         if ui.button(lang.t("menu.resize")).clicked() {
             app.dialogs.open_resize(ed.doc.width, ed.doc.height);
             ui.close_menu();
