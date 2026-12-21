@@ -237,4 +237,17 @@ mod tests {
         }
         assert_eq!(Feature::Click.size(), 28_157_093 + 16_501_323);
     }
+
+    /// Réseau : le plus petit modèle se télécharge depuis la copie du projet et passe la
+    /// vérification (taille, empreinte).
+    #[test]
+    #[ignore]
+    fn mirror_download_is_verified() {
+        let dir = std::env::temp_dir().join(format!("rusty_photo_mirror_{}", std::process::id()));
+        let progress = Arc::new(AtomicU64::new(0));
+        Feature::Face.download(&dir, "rusty_photo-tests", progress.clone()).unwrap();
+        assert!(Feature::Face.installed(&dir));
+        assert_eq!(progress.load(Ordering::Relaxed), FACE.size);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

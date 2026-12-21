@@ -196,4 +196,16 @@ mod tests {
         eprintln!("écart max {diff}, moyen {mean:.3}");
         assert!(mean < 1.0, "masques différents : écart moyen {mean}");
     }
+
+    /// Réseau : l'archive du moteur se télécharge depuis la copie du projet, est vérifiée,
+    /// extraite, puis supprimée.
+    #[test]
+    #[ignore]
+    fn install_from_mirror() {
+        let work = std::env::temp_dir().join(format!("rusty_photo_gpu_dl_{}", std::process::id()));
+        install(&work, "rusty_photo-tests", &AtomicU64::new(0)).unwrap();
+        assert!(installed(&work));
+        assert!(!crate::ai::model_path(&work, &PACKAGE).exists(), "archive supprimée");
+        let _ = std::fs::remove_dir_all(&work);
+    }
 }
