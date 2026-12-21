@@ -35,6 +35,9 @@ pub struct Settings {
     /// Question « ouvrir les images et vidéos avec Rusty Photo ? » déjà posée.
     #[serde(default)]
     pub explorer_asked: bool,
+    /// Où exécuter les modèles d'IA (processeur, carte graphique ou automatique).
+    #[serde(default)]
+    pub ai_device: crate::ai::engine::Device,
 }
 
 fn default_quality() -> u8 {
@@ -43,7 +46,7 @@ fn default_quality() -> u8 {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90, explorer_asked: false }
+        Settings { common: CommonSettings::default(), last_dir: None, jpeg_quality: 90, explorer_asked: false, ai_device: Default::default() }
     }
 }
 
@@ -109,6 +112,8 @@ pub struct App {
     pub dialogs: crate::ui::dialogs::Dialogs,
     pub investigation: crate::ui::investigation::InvestigationState,
     pub matting: crate::ui::matting::MattingState,
+    /// Modèles d'IA : téléchargement à la demande.
+    pub ai: crate::ui::ai_models::Downloads,
     /// Vidéo ouverte (éditeur vidéo, enquête vidéo, révélateur).
     pub video: crate::ui::video::VideoState,
     /// Fermeture demandée avec des modifications non enregistrées.
@@ -119,6 +124,7 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, lang: Lang, work_dir: PathBuf, settings: Settings, args_rx: Receiver<Vec<String>>, rolled_back: Option<String>, open: Option<PathBuf>) -> Self {
         ui_kit::install(&cc.egui_ctx);
+        crate::ai::gpu::set_work_dir(&work_dir);
         let tr = lang.clone();
         ui_kit::set_texts(&cc.egui_ctx, ui_kit::KitTexts::from_lookup(|k| tr.t(k)));
         let mut logo = Logo::new(LogoAnim::Scan);
@@ -155,6 +161,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            ai: Default::default(),
             video: Default::default(),
             confirm_close: false,
             allow_close: false,
@@ -224,6 +231,7 @@ impl App {
             dialogs: Default::default(),
             investigation: Default::default(),
             matting: Default::default(),
+            ai: Default::default(),
             video: Default::default(),
             confirm_close: false,
             allow_close: false,
@@ -507,6 +515,7 @@ impl eframe::App for App {
         self.poll_kit(ctx);
         self.handle_drop(ctx);
         crate::ui::matting::poll(self, ctx);
+        crate::ui::ai_models::poll(self, ctx);
         crate::ui::investigation::poll(self, ctx);
         crate::ui::video::poll(self, ctx);
 

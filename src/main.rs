@@ -10,7 +10,9 @@
 // dernière mise à jour (retour arrière automatique) et instance unique.
 // =============================================================================
 
+mod ai;
 mod app;
+mod archive;
 mod doc;
 mod editor;
 mod explorer;

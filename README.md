@@ -42,9 +42,23 @@ injections de prompt).
   bruit, carte du mouvement) et **Révélateur** qui amplifie les mouvements et couleurs
   invisibles à l'œil (vibrations, respiration, pouls). Les vidéos sont lues par les
   bibliothèques FFmpeg (LGPL), téléchargées une fois avec accord, sans programme lancé.
-- **Révélateur** : aperçu en direct, sujet suivi ou détouré par l'IA, fond retiré,
-  catalogue de réglages (moteurs, pompes, respiration, pouls…) avec la cadence de caméra
-  nécessaire ; export AVI, GIF, APNG ou suites d'images.
+- **Révélateur** (studio en 4 étapes : quoi révéler, sujet, isoler, résultat) :
+  - sujet : visage suivi (IA), personne détourée (IA), objet désigné par des clics (IA),
+    ou rectangle suivi au dixième de pixel ; retouche au pinceau (ajouter / retirer) qui
+    suit le sujet ; fond gardé, assombri, gris ou remplacé par une couleur ;
+  - isolement : sujet immobilisé (stabilisation), scintillement de la lumière retiré
+    (lu hors du sujet), bande verrouillée sur le rythme cardiaque mesuré ;
+  - pouls sans contact (méthode POS, Wang et al. 2017, robuste aux mouvements et à la
+    lumière) : onde, battements par minute au fil du temps, qualité du signal ; indice
+    d'oxygène **relatif et expérimental** (rapport rouge/bleu), qui n'est ni une
+    saturation en % ni une mesure médicale ;
+  - catalogue de réglages (moteurs, pompes, respiration, pouls…) avec la cadence de
+    caméra nécessaire (Nyquist) ; aperçu en direct ; export AVI, GIF, APNG ou suites.
+- **Lecteurs vidéo** : rotation de l'affichage (aperçu compris), zoom, plein écran,
+  passage en boucle.
+- **IA locale** : modèles téléchargés une fois à la première utilisation, avec accord,
+  empreinte SHA-256 vérifiée, exécutés sur le PC (processeur, ou carte graphique au
+  choix : DirectML sous Windows, CUDA sous Linux). Les images ne sont jamais envoyées.
 - **Ouvrir avec Rusty Photo** depuis l'explorateur, ou programme par défaut.
 - **Investigation** :
   - métadonnées EXIF (appareil, réglages), position GPS, XMP, IPTC, profil de couleur,
@@ -73,7 +87,7 @@ injections de prompt).
   l'investigation montre des indices, pas des preuves.
 - 7 langues (EN, FR, DE, IT, CH-fr, CH-de, CH-it), interface Rusty Suite, mise à jour
   intégrée avec contrôle SHA-256 et retour arrière automatique.
-- **Portable** : un seul exécutable ; réglages, journal et modèle de détourage dans
+- **Portable** : un seul exécutable ; réglages, journal et modèles d'IA dans
   `rusty_photo-data` à côté de lui.
 
 ## Raccourcis
@@ -88,6 +102,11 @@ peinture, I pipette, U rectangle, P crayon, T texte, C recadrer, H main.
 
 - AVIF : export seulement (la lecture demanderait une bibliothèque C).
 - Les images sont travaillées en 8 bits par canal (une image 16 bits est convertie).
+- Pouls : il faut au moins 5 s de vidéo, 8 images/s ou plus et de la peau visible sous
+  une lumière stable ; la compression vidéo forte peut effacer ces variations minimes.
+- Sur le processeur, le détourage de personne est calculé toutes les 0,5 s et suit la
+  personne entre deux (toutes les images avec la carte graphique).
+- Carte graphique sous Linux : NVIDIA avec pilote et CUDA 13 installés.
 - Reconnaissance du texte des images (injections de prompt) : Windows seulement pour
   l'instant ; sous Linux, seules les métadonnées sont analysées.
 
@@ -99,5 +118,9 @@ cargo build --release
 
 ## Licences
 
-GPL-3.0-or-later. Modèle de détourage U²-Net : Apache-2.0 (Xuebin Qin et al.). Police
+GPL-3.0-or-later. Modèles d'IA téléchargés à la demande : U²-Net (Apache-2.0, Xuebin
+Qin et al.), MODNet (Apache-2.0, Ke et al.), MobileSAM (Apache-2.0, Zhang et al.),
+UltraFace RFB-320 (MIT, Linzaer). Moteur carte graphique : ONNX Runtime (MIT, Microsoft)
+et DirectML (licence Microsoft, redistribuable). Inférence sur processeur : tract
+(MIT/Apache-2.0). Police
 Inter (OFL) fournie par le kit Rusty Suite.

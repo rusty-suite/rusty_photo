@@ -280,39 +280,6 @@ pub fn dominant(spectrum: &[(f32, f32)], low: f32, high: f32) -> Option<(f32, f3
     (mean > 0.0).then_some((*f, p / mean))
 }
 
-/// Pouls estimé (battements par minute) d'après la couleur du centre de l'image (le
-/// visage doit y être, immobile et bien éclairé) : canal vert, fréquence dominante entre
-/// 0,7 et 3,5 Hz. `None` si le clip est trop court (moins de 5 secondes) ou trop flou.
-pub fn pulse_bpm(clip: &Clip) -> Option<(f32, f32)> {
-    if clip.duration_ms() < 5000 {
-        return None;
-    }
-    let fps = clip.fps();
-    let greens: Vec<f32> = clip
-        .frames
-        .iter()
-        .map(|f| {
-            let (w, h) = f.image.dimensions();
-            let (x0, y0, x1, y1) = (w / 4, h / 4, w * 3 / 4, h * 3 / 4);
-            let mut sum = 0f64;
-            for y in y0..y1 {
-                for x in x0..x1 {
-                    sum += f.image.get_pixel(x, y)[1] as f64;
-                }
-            }
-            (sum / ((x1 - x0) * (y1 - y0)).max(1) as f64) as f32
-        })
-        .collect();
-    let mean = greens.iter().sum::<f32>() / greens.len() as f32;
-    // Complété par des zéros jusqu'à 4096 points : fréquence lue plus finement.
-    let n = 4096.max(greens.len().next_power_of_two());
-    let mut buf: Vec<Complex<f32>> = (0..n).map(|i| Complex::new(greens.get(i).map_or(0.0, |g| g - mean), 0.0)).collect();
-    rustfft::FftPlanner::<f32>::new().plan_fft_forward(n).process(&mut buf);
-    let spectrum: Vec<(f32, f32)> = (1..n / 2).map(|k| (k as f32 * fps / n as f32, buf[k].norm_sqr())).collect();
-    let (f, strength) = dominant(&spectrum, 0.7, 3.5)?;
-    (strength > 3.0).then_some((f * 60.0, strength))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,15 +297,6 @@ mod tests {
                 })
                 .collect(),
         }
-    }
-
-    #[test]
-    fn pulse_is_estimated() {
-        // 72 battements par minute = 1,2 Hz, à peine visible (± 1 niveau de vert).
-        let clip = pulsing(1.2, 25.0, 10.0, 1.5);
-        let (bpm, _) = pulse_bpm(&clip).expect("pouls trouvé");
-        assert!((bpm - 72.0).abs() < 4.0, "{bpm}");
-        assert!(pulse_bpm(&pulsing(1.2, 25.0, 2.0, 1.5)).is_none(), "trop court");
     }
 
     #[test]
