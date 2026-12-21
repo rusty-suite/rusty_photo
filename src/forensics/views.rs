@@ -94,50 +94,6 @@ pub fn yellow_dots(img: &RgbaImage, gain: f32) -> RgbaImage {
     out
 }
 
-/// Nombre de points jaunes isolés trouvés (taches de 1 à 9 pixels), pour le rapport.
-pub fn count_yellow_dots(img: &RgbaImage) -> usize {
-    let (w, h) = img.dimensions();
-    let is_dot = |x: u32, y: u32| {
-        let p = img.get_pixel(x, y);
-        let rg = (p[0] as i32 + p[1] as i32) / 2;
-        rg - p[2] as i32 > 12 && rg > 150
-    };
-    let mut seen = vec![false; (w * h) as usize];
-    let mut dots = 0;
-    for y in 0..h {
-        for x in 0..w {
-            if seen[(y * w + x) as usize] || !is_dot(x, y) {
-                continue;
-            }
-            let (mut stack, mut size) = (vec![(x, y)], 0);
-            while let Some((px, py)) = stack.pop() {
-                let i = (py * w + px) as usize;
-                if seen[i] || !is_dot(px, py) {
-                    continue;
-                }
-                seen[i] = true;
-                size += 1;
-                if px > 0 {
-                    stack.push((px - 1, py));
-                }
-                if py > 0 {
-                    stack.push((px, py - 1));
-                }
-                if px + 1 < w {
-                    stack.push((px + 1, py));
-                }
-                if py + 1 < h {
-                    stack.push((px, py + 1));
-                }
-            }
-            if (1..=9).contains(&size) {
-                dots += 1;
-            }
-        }
-    }
-    dots
-}
-
 /// Luminance (0 à 1) d'une image réduite à `max` pixels de côté (calcul du spectre).
 fn gray(img: &RgbaImage, max: u32) -> (usize, usize, Vec<f32>) {
     let small = if img.width() > max || img.height() > max { image::imageops::thumbnail(img, max, max) } else { img.clone() };
@@ -316,7 +272,6 @@ mod tests {
         let v = yellow_dots(&img, 12.0);
         assert!(v.get_pixel(4, 4)[0] < 50, "point révélé : {:?}", v.get_pixel(4, 4));
         assert!(v.get_pixel(0, 0)[0] > 240, "papier blanc");
-        assert_eq!(count_yellow_dots(&img), 64);
         // La grille régulière se voit aussi dans le spectre.
         assert!(periodic_score(&img) > 1.5);
     }

@@ -19,7 +19,8 @@ use std::sync::mpsc::{self, Receiver};
 pub struct Deep {
     pub copies: Vec<CopyZone>,
     pub qr: Vec<String>,
-    pub yellow_dots: usize,
+    /// Points jaunes sur fond clair, et la grille d'un code de suivi d'imprimante si elle existe.
+    pub printer: crate::forensics::printer::Report,
     pub periodic: f32,
     pub injections: Vec<(Finding, Snippet)>,
     pub ocr: bool,
@@ -151,7 +152,7 @@ fn start_deep(app: &mut App) {
             phash,
             copies: crate::forensics::patterns::copy_move(&img),
             qr: crate::forensics::patterns::qr_codes(&img),
-            yellow_dots: crate::forensics::views::count_yellow_dots(&img),
+            printer: crate::forensics::printer::analyze(&orig),
             periodic: crate::forensics::views::periodic_score(&img),
             injections: scan.findings,
             ocr: scan.ocr,
@@ -408,7 +409,16 @@ fn deep_results(ui: &mut egui::Ui, lang: &crate::lang::Lang, d: &Deep) {
             });
         };
         line(ui, d.copies.is_empty(), if d.copies.is_empty() { lang.t("inv.no_copy") } else { lang.tf("inv.copies", &[("count", &d.copies.len().to_string())]) });
-        line(ui, d.yellow_dots < 20, lang.tf("inv.yellow_dots", &[("count", &d.yellow_dots.to_string())]));
+        // Détail de chaque zone copiée : position, taille, décalage, force.
+        for (i, c) in d.copies.iter().enumerate() {
+            let [x, y, w, h] = c.rect;
+            let text = lang.tf("inv.copy_detail", &[("n", &(i + 1).to_string()), ("x", &x.to_string()), ("y", &y.to_string()), ("w", &w.to_string()), ("h", &h.to_string()), ("dx", &c.shift.0.to_string()), ("dy", &c.shift.1.to_string()), ("blocks", &c.blocks.to_string())]);
+            ui.label(Text::Caption.rich(format!("• {text}")).color(tk::TEXT_SECONDARY));
+        }
+        match d.printer.grid {
+            Some(g) => line(ui, false, lang.tf("inv.printer_grid", &[("dx", &g.dx.abs().to_string()), ("dy", &g.dy.abs().to_string()), ("share", &format!("{:.0}", g.share * 100.0)), ("count", &d.printer.dots.to_string())])),
+            None => line(ui, true, lang.tf("inv.printer_none", &[("count", &d.printer.dots.to_string())])),
+        }
         line(ui, d.periodic < 3.0, lang.tf("inv.periodic", &[("score", &format!("{:.1}", d.periodic))]));
         for q in &d.qr {
             line(ui, false, lang.tf("inv.qr", &[("text", q)]));
