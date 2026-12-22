@@ -8,6 +8,14 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.8.0] - 2026-12-22
+
+### Ajouté
+- Les projets `.rphoto` ont leur propre icône de document dans l'explorateur (feuille sombre avec le pictogramme de Rusty Photo), distincte de l'icône du programme, et un type MIME propre sous Linux.
+
+### Modifié
+- Kit Rusty Suite v0.30.0.
+
 ## [0.7.0] - 2026-12-22
 
 ### Ajouté

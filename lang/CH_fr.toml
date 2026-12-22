@@ -492,6 +492,7 @@ pattern = "Tous les {period} px, angle {angle}°, force {strength} (trame d'impr
 
 [explorer]
 title = "Explorateur de fichiers"
+type_project = "Projet Rusty Photo"
 type = "Image ou vidéo"
 verb_open = "Ouvrir avec Rusty Photo"
 open_with = "Proposer Rusty Photo dans « Ouvrir avec »"
