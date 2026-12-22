@@ -492,6 +492,7 @@ pattern = "Alle {period} px, Winkel {angle}°, Stärke {strength} (Druckraster, 
 
 [explorer]
 title = "Datei-Explorer"
+type_project = "Rusty-Photo-Projekt"
 type = "Bild oder Video"
 verb_open = "Mit Rusty Photo öffnen"
 open_with = "Rusty Photo in « Öffnen mit » anbieten"

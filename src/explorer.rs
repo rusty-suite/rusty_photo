@@ -9,13 +9,15 @@
 //! Paramètres s'ouvre et la personne confirme.
 
 use crate::app::{APP_ID, APP_NAME};
-use rusty_core::shell::{FileType, Verb};
+use rusty_core::shell::{DocumentType, FileType, Verb};
 use rusty_core::Lang;
 use std::path::PathBuf;
 
 /// Type MIME d'une extension ouverte par Rusty Photo (Linux).
 fn mime_of(ext: &str) -> Option<&'static str> {
     Some(match ext {
+        // Projet de Rusty Photo (type propre, avec son icône de document).
+        "rphoto" => "application/x-rusty-photo",
         "png" => "image/png",
         "jpg" | "jpeg" | "jpe" | "jfif" => "image/jpeg",
         "gif" => "image/gif",
@@ -72,6 +74,15 @@ pub fn media_type(lang: &Lang) -> FileType {
         description: lang.t("explorer.type"),
         extensions: exts.iter().map(|e| format!(".{e}")).collect(),
         mime_types: mimes(&exts),
+        // Projet .rphoto (calques gardés) : icône de document propre, distincte de celle du
+        // programme ; ressource 2 de l'exe (voir `build.rs`).
+        documents: vec![DocumentType {
+            extension: ".rphoto".into(),
+            mime_type: "application/x-rusty-photo".into(),
+            description: lang.t("explorer.type_project"),
+            icon_resource: 2,
+            icon_png: include_bytes!("../assets/doc/doc-rphoto-256.png"),
+        }],
     }
 }
 
@@ -138,5 +149,10 @@ mod tests {
         }
         let v = open_verb(&lang);
         assert_eq!(v.extensions.len(), ft.extensions.len());
+        // Projet : type propre avec son icône de document (ressource 2, PNG valide).
+        assert!(ft.mime_types.contains(&"application/x-rusty-photo".to_string()));
+        assert_eq!(ft.documents.len(), 1);
+        assert_eq!((ft.documents[0].extension.as_str(), ft.documents[0].icon_resource), (".rphoto", 2));
+        assert!(ft.documents[0].icon_png.starts_with(b"\x89PNG"));
     }
 }

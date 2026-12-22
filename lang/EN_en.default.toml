@@ -492,6 +492,7 @@ pattern = "Every {period} px, angle {angle}°, strength {strength} (print screen
 
 [explorer]
 title = "File explorer"
+type_project = "Rusty Photo project"
 type = "Image or video"
 verb_open = "Open with Rusty Photo"
 open_with = "Offer Rusty Photo in « Open with »"

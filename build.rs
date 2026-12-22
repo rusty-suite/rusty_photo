@@ -15,8 +15,12 @@ fn main() {
         }
         let mut file = std::fs::File::create(ico_path).expect("création de icon.ico");
         icon_dir.write(&mut file).expect("écriture de icon.ico");
+        println!("cargo:rerun-if-changed=assets/doc/doc-rphoto.ico");
         winresource::WindowsResource::new()
             .set_icon(ico_path)
+            // Icône de document des projets .rphoto (ressource 2, voir `explorer.rs`),
+            // distincte de celle du programme.
+            .set_icon_with_id("assets/doc/doc-rphoto.ico", "2")
             .compile()
             .expect("ressources Windows");
     }

@@ -492,6 +492,7 @@ pattern = "Ogni {period} px, angolo {angle}°, intensità {strength} (retino di 
 
 [explorer]
 title = "Esplora file"
+type_project = "Progetto Rusty Photo"
 type = "Immagine o video"
 verb_open = "Apri con Rusty Photo"
 open_with = "Proponi Rusty Photo in « Apri con »"
