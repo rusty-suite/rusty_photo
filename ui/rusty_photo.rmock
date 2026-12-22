@@ -1,0 +1,1921 @@
+format: 1
+name: "Rusty Photo"
+description: "Image editor: layers, drawing, filters, background removal and image investigation"
+style:
+  name: "Rusty Suite"
+  colors:
+    window: "#0b1120"
+    panel: "#111827"
+    raised: "#1a2333"
+    border: "#263042"
+    text: "#f1f5f9"
+    text_muted: "#7f8ba0"
+    primary: "#f97316"
+    on_primary: "#ffffff"
+    accent: "#14b8a6"
+    success: "#22c55e"
+    warning: "#eab308"
+    danger: "#ef4444"
+  radius: 6.0
+  font_size: 14.0
+groups:
+  - name: "Screens"
+    color: "#60a5fa"
+  - name: "Dialogs"
+    color: "#fbbf24"
+pages:
+  - id: "image_editor"
+    title: "Image editor"
+    width: 1200.0
+    height: 1315.0
+    notes: "From src/ui/editor_view.rs (show): 49 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Rusty Photo"
+      - id: "menu"
+        kind: "sidebar"
+        x: 0.0
+        y: 56.0
+        w: 220.0
+        h: 1233.0
+        items:
+          - "Image editor"
+          - "Video editor"
+          - "Image investigation"
+          - "Video investigation"
+          - "Revealer"
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 220.0
+        y: 56.0
+        w: 980.0
+        h: 44.0
+        text: "Image editor"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 1289.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "rotate_cw"
+        kind: "button"
+        x: 504.0
+        y: 112.0
+        w: 178.0
+        h: 32.0
+        text: "Rotate 90° clockwise"
+        variant: "secondary"
+      - id: "rotate_ccw"
+        kind: "button"
+        x: 504.0
+        y: 152.0
+        w: 238.0
+        h: 32.0
+        text: "Rotate 90° counter-clockwise"
+        variant: "secondary"
+      - id: "flip_h"
+        kind: "button"
+        x: 504.0
+        y: 192.0
+        w: 156.0
+        h: 32.0
+        text: "Flip horizontally"
+        variant: "secondary"
+      - id: "flip_v"
+        kind: "button"
+        x: 668.0
+        y: 192.0
+        w: 140.0
+        h: 32.0
+        text: "Flip vertically"
+        variant: "secondary"
+      - id: "rotate_free"
+        kind: "button"
+        x: 504.0
+        y: 232.0
+        w: 133.0
+        h: 32.0
+        text: "Free rotation…"
+        variant: "secondary"
+      - id: "resize"
+        kind: "button"
+        x: 645.0
+        y: 232.0
+        w: 96.0
+        h: 32.0
+        text: "Resize…"
+        variant: "secondary"
+      - id: "flatten"
+        kind: "button"
+        x: 504.0
+        y: 272.0
+        w: 156.0
+        h: 32.0
+        text: "Flatten the image"
+        variant: "secondary"
+      - id: "select_all"
+        kind: "button"
+        x: 668.0
+        y: 272.0
+        w: 170.0
+        h: 32.0
+        text: "Select all (Ctrl+A)"
+        variant: "secondary"
+      - id: "button"
+        kind: "button"
+        x: 504.0
+        y: 312.0
+        w: 156.0
+        h: 32.0
+        text: "Remove background"
+        variant: "secondary"
+      - id: "text_field"
+        kind: "text_field"
+        x: 504.0
+        y: 352.0
+        w: 360.0
+        h: 32.0
+      - id: "contiguous"
+        kind: "checkbox"
+        x: 504.0
+        y: 392.0
+        w: 372.0
+        h: 24.0
+        text: "Contiguous"
+      - id: "fill"
+        kind: "checkbox"
+        x: 504.0
+        y: 422.0
+        w: 372.0
+        h: 24.0
+        text: "Fill"
+      - id: "stroke"
+        kind: "checkbox"
+        x: 504.0
+        y: 452.0
+        w: 372.0
+        h: 24.0
+        text: "Outline"
+      - id: "text_field_2"
+        kind: "text_field"
+        x: 504.0
+        y: 482.0
+        w: 360.0
+        h: 32.0
+      - id: "bold"
+        kind: "checkbox"
+        x: 504.0
+        y: 522.0
+        w: 372.0
+        h: 24.0
+        text: "Bold"
+      - id: "poly_lasso_help"
+        kind: "text"
+        x: 504.0
+        y: 552.0
+        w: 372.0
+        h: 51.0
+        text: "Click to place each corner of the cut line. Double-click, Enter or a click on the first corner closes the shape, which becomes the selection. Escape cancels."
+        variant: "caption"
+      - id: "color_select_help"
+        kind: "text"
+        x: 504.0
+        y: 609.0
+        w: 372.0
+        h: 51.0
+        text: "Click a colour: every pixel of that colour in the whole image is selected, within the tolerance. Then delete it, change it, fill it, copy or cut it."
+        variant: "caption"
+      - id: "polyline_help"
+        kind: "text"
+        x: 504.0
+        y: 666.0
+        w: 372.0
+        h: 17.0
+        text: "Double-click or Enter to finish, Esc to cancel."
+        variant: "caption"
+      - id: "crop_help"
+        kind: "text"
+        x: 504.0
+        y: 689.0
+        w: 372.0
+        h: 17.0
+        text: "Draw the frame to keep."
+        variant: "caption"
+      - id: "move_help"
+        kind: "text"
+        x: 504.0
+        y: 712.0
+        w: 372.0
+        h: 34.0
+        text: "Drag to move the layer; on a shapes layer, click a shape to select and move it (Del deletes it)."
+        variant: "caption"
+      - id: "select"
+        kind: "select"
+        x: 504.0
+        y: 752.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "calibrate"
+        kind: "button"
+        x: 504.0
+        y: 792.0
+        w: 148.0
+        h: 32.0
+        text: "Use as reference"
+        variant: "secondary"
+      - id: "help"
+        kind: "text"
+        x: 504.0
+        y: 832.0
+        w: 372.0
+        h: 51.0
+        text: "Draw a line on the image to measure it. To get real sizes, first draw it along an object of known size (a ruler, a door, a sheet of paper), then enter its length."
+        variant: "caption"
+      - id: "reset"
+        kind: "button"
+        x: 504.0
+        y: 889.0
+        w: 148.0
+        h: 32.0
+        text: "Forget the scale"
+        variant: "quiet"
+      - id: "caveat"
+        kind: "text"
+        x: 504.0
+        y: 929.0
+        w: 372.0
+        h: 51.0
+        text: "The scale is right only in the plane of the reference object: something closer, farther or seen at an angle is measured wrong."
+        variant: "caption"
+      - id: "swap_colors"
+        kind: "icon_button"
+        x: 232.0
+        y: 112.0
+        w: 32.0
+        h: 32.0
+        action: "Swap the two colors"
+      - id: "title"
+        kind: "heading"
+        x: 912.0
+        y: 112.0
+        w: 276.0
+        h: 28.0
+        text: "Layers"
+      - id: "add"
+        kind: "icon_button"
+        x: 912.0
+        y: 146.0
+        w: 32.0
+        h: 32.0
+        action: "New layer"
+      - id: "add_vector"
+        kind: "icon_button"
+        x: 912.0
+        y: 186.0
+        w: 32.0
+        h: 32.0
+        action: "New shapes layer"
+      - id: "duplicate"
+        kind: "icon_button"
+        x: 912.0
+        y: 226.0
+        w: 32.0
+        h: 32.0
+        action: "Duplicate"
+      - id: "up"
+        kind: "icon_button"
+        x: 912.0
+        y: 266.0
+        w: 32.0
+        h: 32.0
+        action: "Move up"
+      - id: "down"
+        kind: "icon_button"
+        x: 912.0
+        y: 306.0
+        w: 32.0
+        h: 32.0
+        action: "Move down"
+      - id: "merge_down"
+        kind: "icon_button"
+        x: 912.0
+        y: 346.0
+        w: 32.0
+        h: 32.0
+        action: "Merge with the layer below"
+      - id: "delete"
+        kind: "icon_button"
+        x: 912.0
+        y: 386.0
+        w: 32.0
+        h: 32.0
+        action: "Delete the layer"
+      - id: "add_image"
+        kind: "icon_button"
+        x: 912.0
+        y: 426.0
+        w: 32.0
+        h: 32.0
+        action: "Add images as layers…"
+      - id: "text_field_3"
+        kind: "text_field"
+        x: 912.0
+        y: 466.0
+        w: 276.0
+        h: 32.0
+      - id: "select_2"
+        kind: "select"
+        x: 912.0
+        y: 506.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "title_2"
+        kind: "heading"
+        x: 912.0
+        y: 546.0
+        w: 276.0
+        h: 28.0
+        text: "Shape"
+      - id: "fill_2"
+        kind: "checkbox"
+        x: 912.0
+        y: 580.0
+        w: 276.0
+        h: 24.0
+        text: "Fill"
+      - id: "stroke_2"
+        kind: "checkbox"
+        x: 912.0
+        y: 610.0
+        w: 276.0
+        h: 24.0
+        text: "Outline"
+      - id: "text_area"
+        kind: "text_area"
+        x: 912.0
+        y: 640.0
+        w: 276.0
+        h: 96.0
+      - id: "delete_2"
+        kind: "button"
+        x: 912.0
+        y: 744.0
+        w: 148.0
+        h: 32.0
+        text: "Delete the shape"
+        variant: "destructive"
+      - id: "title_3"
+        kind: "heading"
+        x: 504.0
+        y: 994.0
+        w: 372.0
+        h: 28.0
+        text: "No image open"
+      - id: "text"
+        kind: "text"
+        x: 504.0
+        y: 1028.0
+        w: 372.0
+        h: 80.0
+        text: "Open an image or a project, create a new image, or drop a file here. All common formats are supported (PNG, JPEG, WebP, GIF, BMP, TIFF, ICO, TGA, QOI, PNM, DDS, HDR, EXR, SVG)."
+        variant: "body"
+      - id: "open"
+        kind: "button"
+        x: 504.0
+        y: 1114.0
+        w: 126.0
+        h: 32.0
+        text: "Open (Ctrl+O)"
+        variant: "primary"
+      - id: "new"
+        kind: "button"
+        x: 638.0
+        y: 1114.0
+        w: 96.0
+        h: 32.0
+        text: "New image"
+        variant: "secondary"
+      - id: "label"
+        kind: "text"
+        x: 504.0
+        y: 1162.0
+        w: 372.0
+        h: 17.0
+        text: "Background"
+        variant: "caption"
+      - id: "select_3"
+        kind: "select"
+        x: 504.0
+        y: 1185.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "fit"
+        kind: "button"
+        x: 504.0
+        y: 1225.0
+        w: 118.0
+        h: 32.0
+        text: "Fit (Ctrl+0)"
+        variant: "secondary"
+  - id: "video_editor"
+    title: "Video editor"
+    width: 1200.0
+    height: 747.0
+    notes: "From src/ui/video_editor.rs (show): 14 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Rusty Photo"
+      - id: "menu"
+        kind: "sidebar"
+        x: 0.0
+        y: 56.0
+        w: 220.0
+        h: 665.0
+        items:
+          - "Image editor"
+          - "Video editor"
+          - "Image investigation"
+          - "Video investigation"
+          - "Revealer"
+        value: 1.0
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 220.0
+        y: 56.0
+        w: 980.0
+        h: 44.0
+        text: "Video editor"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 721.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "loading"
+        kind: "text"
+        x: 244.0
+        y: 112.0
+        w: 932.0
+        h: 20.0
+        text: "Reading the video… {count} frames"
+        variant: "body"
+      - id: "none"
+        kind: "banner"
+        x: 244.0
+        y: 138.0
+        w: 932.0
+        h: 48.0
+        text: "No video open"
+        variant: "info"
+      - id: "open"
+        kind: "button"
+        x: 244.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "primary"
+      - id: "open_sequence"
+        kind: "button"
+        x: 370.0
+        y: 194.0
+        w: 193.0
+        h: 32.0
+        text: "Open an image sequence"
+        variant: "secondary"
+      - id: "open_2"
+        kind: "button"
+        x: 571.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "secondary"
+      - id: "placeholder"
+        kind: "placeholder"
+        x: 244.0
+        y: 234.0
+        w: 932.0
+        h: 240.0
+        text: "Canvas"
+      - id: "card"
+        kind: "card"
+        x: 244.0
+        y: 482.0
+        w: 932.0
+        h: 211.0
+      - id: "keep_range"
+        kind: "button"
+        x: 260.0
+        y: 498.0
+        w: 200.0
+        h: 32.0
+        text: "Keep the chosen passage"
+        variant: "secondary"
+      - id: "range_hint"
+        kind: "text"
+        x: 260.0
+        y: 538.0
+        w: 900.0
+        h: 17.0
+        text: "Drag the two handles of the time bar to choose a passage: it plays in a loop and is used for cutting, analysis and the Revealer."
+        variant: "caption"
+      - id: "apply_speed"
+        kind: "button"
+        x: 260.0
+        y: 561.0
+        w: 140.0
+        h: 32.0
+        text: "Apply the speed"
+        variant: "secondary"
+      - id: "reverse"
+        kind: "button"
+        x: 408.0
+        y: 561.0
+        w: 133.0
+        h: 32.0
+        text: "Play backwards"
+        variant: "secondary"
+      - id: "to_editor"
+        kind: "button"
+        x: 550.0
+        y: 561.0
+        w: 186.0
+        h: 32.0
+        text: "Frame to image editor"
+        variant: "secondary"
+      - id: "select"
+        kind: "select"
+        x: 260.0
+        y: 601.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "go"
+        kind: "button"
+        x: 260.0
+        y: 641.0
+        w: 96.0
+        h: 32.0
+        text: "Export"
+        variant: "primary"
+  - id: "image_investigation"
+    title: "Image investigation"
+    width: 1200.0
+    height: 1515.0
+    notes: "From src/ui/investigation.rs (show): 36 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Rusty Photo"
+      - id: "menu"
+        kind: "sidebar"
+        x: 0.0
+        y: 56.0
+        w: 220.0
+        h: 1433.0
+        items:
+          - "Image editor"
+          - "Video editor"
+          - "Image investigation"
+          - "Video investigation"
+          - "Revealer"
+        value: 2.0
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 220.0
+        y: 56.0
+        w: 980.0
+        h: 44.0
+        text: "Image investigation"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 1489.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "no_image"
+        kind: "banner"
+        x: 244.0
+        y: 112.0
+        w: 932.0
+        h: 48.0
+        text: "No image open"
+        variant: "info"
+      - id: "open"
+        kind: "button"
+        x: 244.0
+        y: 168.0
+        w: 126.0
+        h: 32.0
+        text: "Open (Ctrl+O)"
+        variant: "primary"
+      - id: "intro"
+        kind: "text"
+        x: 244.0
+        y: 208.0
+        w: 932.0
+        h: 20.0
+        text: "What this image reveals: metadata, AI generator clues, GPS position, embedded thumbnail, hidden data, and analysis views."
+        variant: "body"
+      - id: "analyze"
+        kind: "button"
+        x: 244.0
+        y: 234.0
+        w: 96.0
+        h: 32.0
+        text: "Analyze"
+        variant: "primary"
+      - id: "running"
+        kind: "text"
+        x: 244.0
+        y: 274.0
+        w: 932.0
+        h: 17.0
+        text: "Analysis in progress…"
+        variant: "caption"
+      - id: "card"
+        kind: "card"
+        x: 244.0
+        y: 297.0
+        w: 932.0
+        h: 272.0
+      - id: "results"
+        kind: "heading"
+        x: 260.0
+        y: 313.0
+        w: 900.0
+        h: 28.0
+        text: "Analysis"
+      - id: "caveat"
+        kind: "text"
+        x: 260.0
+        y: 347.0
+        w: 900.0
+        h: 34.0
+        text: "Read like Stability AI's own detector. Cropping, rotation or heavy retouching erase it. Other marks (Google SynthID, Tree-Ring, Meta Stable Signature) cannot be read without their publisher's key."
+        variant: "caption"
+      - id: "level"
+        kind: "text"
+        x: 260.0
+        y: 387.0
+        w: 900.0
+        h: 20.0
+        text: "Usual grain: {level} % (difference between each pixel and its neighbours)"
+        variant: "body"
+      - id: "map_hint"
+        kind: "text"
+        x: 260.0
+        y: 413.0
+        w: 900.0
+        h: 17.0
+        text: "See where with the view « Noise by area »."
+        variant: "caption"
+      - id: "no_pattern"
+        kind: "text"
+        x: 260.0
+        y: 436.0
+        w: 900.0
+        h: 20.0
+        text: "No marked repeated pattern"
+        variant: "body"
+      - id: "none"
+        kind: "text"
+        x: 260.0
+        y: 462.0
+        w: 900.0
+        h: 20.0
+        text: "No pattern of a known generator found"
+        variant: "body"
+      - id: "caveat_2"
+        kind: "text"
+        x: 260.0
+        y: 488.0
+        w: 900.0
+        h: 17.0
+        text: "Leads, not proof: a photo can have these sizes, and metadata can be removed or forged."
+        variant: "caption"
+      - id: "phash"
+        kind: "text"
+        x: 260.0
+        y: 511.0
+        w: 900.0
+        h: 17.0
+        text: "Perceptual fingerprint, to find other copies of this image:"
+        variant: "caption"
+      - id: "no_ocr"
+        kind: "text"
+        x: 260.0
+        y: 534.0
+        w: 900.0
+        h: 17.0
+        text: "Text in the image could not be read (no text recognition on this system): only metadata was checked for prompt injections."
+        variant: "caption"
+      - id: "card_2"
+        kind: "card"
+        x: 244.0
+        y: 573.0
+        w: 932.0
+        h: 888.0
+      - id: "title"
+        kind: "heading"
+        x: 260.0
+        y: 589.0
+        w: 900.0
+        h: 28.0
+        text: "Hidden data"
+      - id: "help"
+        kind: "text"
+        x: 260.0
+        y: 623.0
+        w: 900.0
+        h: 51.0
+        text: "Reads what the pixels may hide: the colour under fully transparent pixels (where text or an image can be written, sometimes to influence an AI that removes the transparency) and the lowest bits of every pixel (steganography). Text, known file formats, QR codes and readable text are searched for."
+        variant: "caption"
+      - id: "read"
+        kind: "button"
+        x: 260.0
+        y: 680.0
+        w: 178.0
+        h: 32.0
+        text: "Read the hidden data"
+        variant: "secondary"
+      - id: "pixels"
+        kind: "text"
+        x: 260.0
+        y: 720.0
+        w: 900.0
+        h: 20.0
+        text: "Transparent pixels keeping a colour: {count}"
+        variant: "body"
+      - id: "nothing"
+        kind: "text"
+        x: 260.0
+        y: 746.0
+        w: 900.0
+        h: 20.0
+        text: "No readable hidden data found (no text and no known file format in any reading)."
+        variant: "body"
+      - id: "export"
+        kind: "button"
+        x: 260.0
+        y: 772.0
+        w: 200.0
+        h: 32.0
+        text: "Save the extracted data"
+        variant: "quiet"
+      - id: "no_file"
+        kind: "text"
+        x: 260.0
+        y: 812.0
+        w: 900.0
+        h: 17.0
+        text: "New or modified image without its original file: no metadata to read."
+        variant: "caption"
+      - id: "no_ai_marker"
+        kind: "text"
+        x: 260.0
+        y: 835.0
+        w: 900.0
+        h: 17.0
+        text: "No AI generator marker in the metadata (markers can be removed: it is not proof)."
+        variant: "caption"
+      - id: "thumbnail"
+        kind: "heading"
+        x: 260.0
+        y: 858.0
+        w: 900.0
+        h: 28.0
+        text: "Embedded thumbnail"
+      - id: "thumbnail_help"
+        kind: "text"
+        x: 260.0
+        y: 892.0
+        w: 900.0
+        h: 17.0
+        text: "Small copy stored by the camera or software: it may show the image before editing."
+        variant: "caption"
+      - id: "extract_hidden"
+        kind: "button"
+        x: 260.0
+        y: 915.0
+        w: 186.0
+        h: 32.0
+        text: "Save the hidden data…"
+        variant: "secondary"
+      - id: "strip_metadata"
+        kind: "button"
+        x: 454.0
+        y: 915.0
+        w: 200.0
+        h: 32.0
+        text: "Export without metadata"
+        variant: "secondary"
+      - id: "select"
+        kind: "select"
+        x: 260.0
+        y: 955.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "label"
+        kind: "text"
+        x: 260.0
+        y: 995.0
+        w: 900.0
+        h: 17.0
+        text: "Background"
+        variant: "caption"
+      - id: "select_2"
+        kind: "select"
+        x: 260.0
+        y: 1018.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "fullscreen"
+        kind: "icon_button"
+        x: 260.0
+        y: 1058.0
+        w: 32.0
+        h: 32.0
+        action: "Full screen (Esc to leave)"
+      - id: "save"
+        kind: "icon_button"
+        x: 260.0
+        y: 1098.0
+        w: 32.0
+        h: 32.0
+        action: "Save this view as an image (full size)"
+      - id: "zoom_hint"
+        kind: "text"
+        x: 260.0
+        y: 1138.0
+        w: 900.0
+        h: 17.0
+        text: "Wheel: zoom · drag: move · double-click: fit"
+        variant: "caption"
+      - id: "placeholder"
+        kind: "placeholder"
+        x: 260.0
+        y: 1161.0
+        w: 900.0
+        h: 240.0
+        text: "Canvas"
+      - id: "fullscreen_2"
+        kind: "icon_button"
+        x: 260.0
+        y: 1409.0
+        w: 32.0
+        h: 32.0
+        action: "Full screen (Esc to leave)"
+  - id: "video_investigation"
+    title: "Video investigation"
+    width: 1200.0
+    height: 1070.0
+    notes: "From src/ui/video_investigation.rs (show): 23 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Rusty Photo"
+      - id: "menu"
+        kind: "sidebar"
+        x: 0.0
+        y: 56.0
+        w: 220.0
+        h: 988.0
+        items:
+          - "Image editor"
+          - "Video editor"
+          - "Image investigation"
+          - "Video investigation"
+          - "Revealer"
+        value: 3.0
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 220.0
+        y: 56.0
+        w: 980.0
+        h: 44.0
+        text: "Video investigation"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 1044.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "loading"
+        kind: "text"
+        x: 244.0
+        y: 112.0
+        w: 932.0
+        h: 20.0
+        text: "Reading the video… {count} frames"
+        variant: "body"
+      - id: "none"
+        kind: "banner"
+        x: 244.0
+        y: 138.0
+        w: 932.0
+        h: 48.0
+        text: "No video open"
+        variant: "info"
+      - id: "open"
+        kind: "button"
+        x: 244.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "primary"
+      - id: "open_sequence"
+        kind: "button"
+        x: 370.0
+        y: 194.0
+        w: 193.0
+        h: 32.0
+        text: "Open an image sequence"
+        variant: "secondary"
+      - id: "open_2"
+        kind: "button"
+        x: 571.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "secondary"
+      - id: "intro"
+        kind: "text"
+        x: 244.0
+        y: 234.0
+        w: 932.0
+        h: 40.0
+        text: "Frame-by-frame investigation: repeated frames, cuts, irregular timing, changes of camera noise, where the image moves, and the metadata of the file."
+        variant: "body"
+      - id: "select"
+        kind: "select"
+        x: 244.0
+        y: 280.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "label"
+        kind: "text"
+        x: 244.0
+        y: 320.0
+        w: 932.0
+        h: 17.0
+        text: "Background"
+        variant: "caption"
+      - id: "select_2"
+        kind: "select"
+        x: 244.0
+        y: 343.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "placeholder"
+        kind: "placeholder"
+        x: 244.0
+        y: 383.0
+        w: 932.0
+        h: 240.0
+        text: "Canvas"
+      - id: "motion_map"
+        kind: "heading"
+        x: 244.0
+        y: 631.0
+        w: 932.0
+        h: 28.0
+        text: "Motion map"
+      - id: "motion_map_help"
+        kind: "text"
+        x: 244.0
+        y: 665.0
+        w: 932.0
+        h: 17.0
+        text: "Black: still. Blue, green, yellow, red: more and more movement over the whole video."
+        variant: "caption"
+      - id: "analyze"
+        kind: "button"
+        x: 244.0
+        y: 688.0
+        w: 156.0
+        h: 32.0
+        text: "Analyse the video"
+        variant: "primary"
+      - id: "card"
+        kind: "card"
+        x: 244.0
+        y: 728.0
+        w: 932.0
+        h: 142.0
+      - id: "differences"
+        kind: "heading"
+        x: 260.0
+        y: 744.0
+        w: 900.0
+        h: 28.0
+        text: "Change between frames"
+      - id: "differences_help"
+        kind: "text"
+        x: 260.0
+        y: 778.0
+        w: 900.0
+        h: 17.0
+        text: "Red: cut (sudden change). Orange: repeated frame. Click the curve to go to that frame."
+        variant: "caption"
+      - id: "noise"
+        kind: "heading"
+        x: 260.0
+        y: 801.0
+        w: 900.0
+        h: 28.0
+        text: "Camera noise"
+      - id: "noise_help"
+        kind: "text"
+        x: 260.0
+        y: 835.0
+        w: 900.0
+        h: 17.0
+        text: "The grain of one camera stays steady; a jump on a frame or a passage often means images from elsewhere."
+        variant: "caption"
+      - id: "card_2"
+        kind: "card"
+        x: 244.0
+        y: 874.0
+        w: 932.0
+        h: 142.0
+      - id: "metadata"
+        kind: "heading"
+        x: 260.0
+        y: 890.0
+        w: 900.0
+        h: 28.0
+        text: "Video metadata"
+      - id: "select_3"
+        kind: "select"
+        x: 260.0
+        y: 924.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "go"
+        kind: "button"
+        x: 260.0
+        y: 964.0
+        w: 96.0
+        h: 32.0
+        text: "Export"
+        variant: "primary"
+      - id: "export_csv"
+        kind: "button"
+        x: 364.0
+        y: 964.0
+        w: 246.0
+        h: 32.0
+        text: "Export the measurements (CSV)"
+        variant: "secondary"
+  - id: "revealer"
+    title: "Revealer"
+    width: 1200.0
+    height: 1536.0
+    notes: "From src/ui/revealer/mod.rs (show): 41 components in code order; panels placed where the code puts them. Sizes are approximate."
+    group: "Screens"
+    elements:
+      - id: "header"
+        kind: "header"
+        x: 0.0
+        y: 0.0
+        w: 1200.0
+        h: 56.0
+        text: "Rusty Photo"
+      - id: "menu"
+        kind: "sidebar"
+        x: 0.0
+        y: 56.0
+        w: 220.0
+        h: 1454.0
+        items:
+          - "Image editor"
+          - "Video editor"
+          - "Image investigation"
+          - "Video investigation"
+          - "Revealer"
+        value: 4.0
+      - id: "toolbar"
+        kind: "toolbar"
+        x: 220.0
+        y: 56.0
+        w: 980.0
+        h: 44.0
+        text: "Revealer"
+      - id: "status"
+        kind: "status_bar"
+        x: 0.0
+        y: 1510.0
+        w: 1200.0
+        h: 26.0
+        text: "Ready"
+      - id: "loading"
+        kind: "text"
+        x: 244.0
+        y: 112.0
+        w: 932.0
+        h: 20.0
+        text: "Reading the video… {count} frames"
+        variant: "body"
+      - id: "none"
+        kind: "banner"
+        x: 244.0
+        y: 138.0
+        w: 932.0
+        h: 48.0
+        text: "No video open"
+        variant: "info"
+      - id: "open"
+        kind: "button"
+        x: 244.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "primary"
+      - id: "open_sequence"
+        kind: "button"
+        x: 370.0
+        y: 194.0
+        w: 193.0
+        h: 32.0
+        text: "Open an image sequence"
+        variant: "secondary"
+      - id: "open_2"
+        kind: "button"
+        x: 571.0
+        y: 194.0
+        w: 118.0
+        h: 32.0
+        text: "Open a video"
+        variant: "secondary"
+      - id: "steps"
+        kind: "steps"
+        x: 244.0
+        y: 234.0
+        w: 932.0
+        h: 28.0
+        items:
+          - "Step 1"
+          - "Step 2"
+          - "Step 3"
+      - id: "card"
+        kind: "card"
+        x: 244.0
+        y: 270.0
+        w: 932.0
+        h: 60.0
+      - id: "heart_tip"
+        kind: "text"
+        x: 260.0
+        y: 286.0
+        w: 900.0
+        h: 17.0
+        text: "Film the face for 10 to 30 s in steady light, camera still, at least 15 frames per second. The face is followed even if it moves."
+        variant: "caption"
+      - id: "card_2"
+        kind: "card"
+        x: 244.0
+        y: 325.0
+        w: 932.0
+        h: 153.0
+      - id: "click_undo"
+        kind: "button"
+        x: 260.0
+        y: 341.0
+        w: 140.0
+        h: 32.0
+        text: "Undo last click"
+        variant: "quiet"
+      - id: "click_clear"
+        kind: "button"
+        x: 408.0
+        y: 341.0
+        w: 156.0
+        h: 32.0
+        text: "Remove the clicks"
+        variant: "quiet"
+      - id: "progress"
+        kind: "progress"
+        x: 260.0
+        y: 381.0
+        w: 360.0
+        h: 12.0
+        value: 0.4
+      - id: "brush_size"
+        kind: "text"
+        x: 260.0
+        y: 403.0
+        w: 900.0
+        h: 17.0
+        text: "Size"
+        variant: "caption"
+      - id: "brush_clear"
+        kind: "button"
+        x: 260.0
+        y: 426.0
+        w: 193.0
+        h: 32.0
+        text: "Undo the brush strokes"
+        variant: "quiet"
+      - id: "card_3"
+        kind: "card"
+        x: 244.0
+        y: 482.0
+        w: 932.0
+        h: 221.0
+      - id: "stabilize"
+        kind: "checkbox"
+        x: 260.0
+        y: 498.0
+        w: 900.0
+        h: 24.0
+        text: "Keep the subject still"
+      - id: "light"
+        kind: "checkbox"
+        x: 260.0
+        y: 528.0
+        w: 900.0
+        h: 24.0
+        text: "Remove light flicker"
+      - id: "need_subject"
+        kind: "text"
+        x: 260.0
+        y: 558.0
+        w: 900.0
+        h: 17.0
+        text: "Choose a subject (step 2) to use these options."
+        variant: "caption"
+      - id: "lock_heart"
+        kind: "checkbox"
+        x: 260.0
+        y: 581.0
+        w: 900.0
+        h: 24.0
+        text: "Lock on the measured heart rate"
+      - id: "select"
+        kind: "select"
+        x: 260.0
+        y: 611.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "text_field"
+        kind: "text_field"
+        x: 260.0
+        y: 651.0
+        w: 360.0
+        h: 32.0
+      - id: "card_4"
+        kind: "card"
+        x: 244.0
+        y: 707.0
+        w: 932.0
+        h: 775.0
+      - id: "per_minute"
+        kind: "text"
+        x: 260.0
+        y: 723.0
+        w: 900.0
+        h: 20.0
+        text: "beats per minute"
+        variant: "body"
+      - id: "wave"
+        kind: "text"
+        x: 260.0
+        y: 749.0
+        w: 900.0
+        h: 17.0
+        text: "Pulse wave"
+        variant: "caption"
+      - id: "bpm_track"
+        kind: "text"
+        x: 260.0
+        y: 772.0
+        w: 900.0
+        h: 17.0
+        text: "Beats per minute over time"
+        variant: "caption"
+      - id: "oxygen"
+        kind: "text"
+        x: 260.0
+        y: 795.0
+        w: 900.0
+        h: 17.0
+        text: "Relative oxygen index (experimental)"
+        variant: "caption"
+      - id: "oxygen_caveat"
+        kind: "text"
+        x: 260.0
+        y: 818.0
+        w: 900.0
+        h: 34.0
+        text: "Change since the start of the clip, from the red/blue ratio of the pulse. Not a saturation in % and not a medical measurement: a camera has neither the wavelengths nor the calibration of an oximeter."
+        variant: "caption"
+      - id: "measuring"
+        kind: "text"
+        x: 260.0
+        y: 858.0
+        w: 900.0
+        h: 17.0
+        text: "Measuring the pulse…"
+        variant: "caption"
+      - id: "no_bpm"
+        kind: "text"
+        x: 260.0
+        y: 881.0
+        w: 900.0
+        h: 17.0
+        text: "Pulse: not measurable. Needs at least {seconds} s, {fps} frames per second or more, and visible skin (face) in steady light."
+        variant: "caption"
+      - id: "run"
+        kind: "button"
+        x: 260.0
+        y: 904.0
+        w: 118.0
+        h: 32.0
+        text: "Full quality"
+        variant: "primary"
+      - id: "progress_2"
+        kind: "progress"
+        x: 260.0
+        y: 944.0
+        w: 360.0
+        h: 12.0
+        value: 0.4
+      - id: "keep"
+        kind: "button"
+        x: 260.0
+        y: 966.0
+        w: 140.0
+        h: 32.0
+        text: "Keep the result"
+        variant: "secondary"
+      - id: "advanced"
+        kind: "heading"
+        x: 260.0
+        y: 1006.0
+        w: 900.0
+        h: 28.0
+        text: "Advanced"
+      - id: "grayscale"
+        kind: "checkbox"
+        x: 260.0
+        y: 1040.0
+        w: 900.0
+        h: 24.0
+        text: "Black and white"
+      - id: "aliasing"
+        kind: "text"
+        x: 260.0
+        y: 1070.0
+        w: 900.0
+        h: 34.0
+        text: "Above half the frame rate: the movement will be seen at a false frequency. To see it correctly, film at {fps} frames/s or more (slow motion)."
+        variant: "caption"
+      - id: "nyquist"
+        kind: "text"
+        x: 260.0
+        y: 1110.0
+        w: 900.0
+        h: 17.0
+        text: "This video has {fps} frames/s: it shows movements up to {max} Hz. Faster ones appear at a false, slower frequency."
+        variant: "caption"
+      - id: "spectrum_help"
+        kind: "text"
+        x: 260.0
+        y: 1133.0
+        w: 900.0
+        h: 17.0
+        text: "Strength of each frequency. A clear peak is something repeating (machine, heartbeat). Click to centre the band on it."
+        variant: "caption"
+      - id: "peak"
+        kind: "text"
+        x: 260.0
+        y: 1156.0
+        w: 900.0
+        h: 20.0
+        text: "Strongest repeating movement: {hz} Hz ({rpm} per minute), strength {strength}"
+        variant: "body"
+      - id: "placeholder"
+        kind: "placeholder"
+        x: 260.0
+        y: 1182.0
+        w: 900.0
+        h: 240.0
+        text: "Canvas"
+      - id: "select_2"
+        kind: "select"
+        x: 260.0
+        y: 1430.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+  - id: "dialog_rotate"
+    title: "Dialog: Free rotation"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Free rotation"
+        items:
+          - "OK"
+      - id: "help"
+        kind: "text"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 34.0
+        text: "Clockwise. The canvas grows to keep the whole image; the added corners are transparent."
+        variant: "caption"
+      - id: "apply"
+        kind: "button"
+        x: 24.0
+        y: 104.0
+        w: 96.0
+        h: 32.0
+        text: "Rotate"
+        variant: "primary"
+  - id: "dialog_new_doc"
+    title: "Dialog: New image"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "New image"
+        items:
+          - "OK"
+      - id: "transparent"
+        kind: "checkbox"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 24.0
+        text: "Transparent background"
+      - id: "create"
+        kind: "button"
+        x: 24.0
+        y: 94.0
+        w: 96.0
+        h: 32.0
+        text: "Create"
+        variant: "primary"
+  - id: "dialog_export"
+    title: "Dialog: Export"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Export"
+        items:
+          - "OK"
+      - id: "select"
+        kind: "select"
+        x: 24.0
+        y: 64.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "choose"
+        kind: "button"
+        x: 24.0
+        y: 104.0
+        w: 148.0
+        h: 32.0
+        text: "Choose the file…"
+        variant: "primary"
+  - id: "dialog_filter"
+    title: "Dialog: Filter"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Filter"
+        items:
+          - "OK"
+      - id: "selection_only"
+        kind: "text"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 17.0
+        text: "Applied only inside the selection."
+        variant: "caption"
+      - id: "apply"
+        kind: "button"
+        x: 24.0
+        y: 87.0
+        w: 96.0
+        h: 32.0
+        text: "Apply"
+        variant: "primary"
+  - id: "dialog_resize"
+    title: "Dialog: Resize the image"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Resize the image"
+        items:
+          - "OK"
+      - id: "keep_ratio"
+        kind: "checkbox"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 24.0
+        text: "Keep proportions"
+      - id: "apply"
+        kind: "button"
+        x: 24.0
+        y: 94.0
+        w: 96.0
+        h: 32.0
+        text: "Resize"
+        variant: "primary"
+  - id: "dialog_dialog_6"
+    title: "Dialog: Unsaved changes"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Unsaved changes"
+        items:
+          - "OK"
+      - id: "save"
+        kind: "button"
+        x: 24.0
+        y: 64.0
+        w: 96.0
+        h: 32.0
+        text: "Save"
+        variant: "primary"
+      - id: "discard"
+        kind: "button"
+        x: 128.0
+        y: 64.0
+        w: 178.0
+        h: 32.0
+        text: "Close without saving"
+        variant: "destructive"
+      - id: "cancel"
+        kind: "button"
+        x: 314.0
+        y: 64.0
+        w: 96.0
+        h: 32.0
+        text: "Cancel"
+        variant: "quiet"
+  - id: "dialog_drop_choice"
+    title: "Dialog: Drop choice"
+    width: 520.0
+    height: 240.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 240.0
+        text: "Drop choice"
+        items:
+          - "OK"
+      - id: "cancel"
+        kind: "button"
+        x: 24.0
+        y: 64.0
+        w: 96.0
+        h: 32.0
+        text: "Cancel"
+        variant: "quiet"
+  - id: "dialog_matting"
+    title: "Dialog: Automatic background removal"
+    width: 520.0
+    height: 280.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 280.0
+        text: "Automatic background removal"
+        items:
+          - "OK"
+      - id: "intro"
+        kind: "text"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 60.0
+        text: "An AI model finds the main subject of the active layer; the background becomes transparent. Refine afterwards with the magic wand, the lasso and the eraser."
+        variant: "body"
+      - id: "running"
+        kind: "text"
+        x: 24.0
+        y: 130.0
+        w: 472.0
+        h: 17.0
+        text: "Removing the background…"
+        variant: "caption"
+      - id: "privacy"
+        kind: "text"
+        x: 24.0
+        y: 153.0
+        w: 472.0
+        h: 17.0
+        text: "Everything happens on this PC: the image is never sent anywhere."
+        variant: "caption"
+      - id: "make_layer"
+        kind: "button"
+        x: 24.0
+        y: 176.0
+        w: 193.0
+        h: 32.0
+        text: "Create a cut-out layer"
+        variant: "primary"
+      - id: "make_selection"
+        kind: "button"
+        x: 225.0
+        y: 176.0
+        w: 163.0
+        h: 32.0
+        text: "Select the subject"
+        variant: "secondary"
+  - id: "dialog_settings"
+    title: "Dialog: Settings"
+    width: 520.0
+    height: 667.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 667.0
+        text: "Settings"
+        items:
+          - "OK"
+      - id: "check_updates"
+        kind: "toggle"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 28.0
+        text: "Check for updates"
+      - id: "update_check_now"
+        kind: "button"
+        x: 24.0
+        y: 98.0
+        w: 96.0
+        h: 32.0
+        variant: "secondary"
+      - id: "title"
+        kind: "heading"
+        x: 24.0
+        y: 138.0
+        w: 472.0
+        h: 28.0
+        text: "Artificial intelligence"
+      - id: "device"
+        kind: "toggle"
+        x: 24.0
+        y: 172.0
+        w: 472.0
+        h: 28.0
+        text: "Compute on"
+      - id: "select"
+        kind: "select"
+        x: 24.0
+        y: 206.0
+        w: 240.0
+        h: 32.0
+        items:
+          - "…"
+      - id: "installed"
+        kind: "text"
+        x: 24.0
+        y: 246.0
+        w: 472.0
+        h: 17.0
+        text: "installed"
+        variant: "caption"
+      - id: "title_2"
+        kind: "heading"
+        x: 24.0
+        y: 269.0
+        w: 472.0
+        h: 28.0
+        text: "File explorer"
+      - id: "open_with"
+        kind: "toggle"
+        x: 24.0
+        y: 303.0
+        w: 472.0
+        h: 28.0
+        text: "Offer Rusty Photo in « Open with »"
+      - id: "verb"
+        kind: "toggle"
+        x: 24.0
+        y: 337.0
+        w: 472.0
+        h: 28.0
+        text: "Right-click « Open with Rusty Photo »"
+      - id: "make_default"
+        kind: "button"
+        x: 24.0
+        y: 371.0
+        w: 230.0
+        h: 32.0
+        text: "Make it the default program"
+        variant: "secondary"
+      - id: "about"
+        kind: "heading"
+        x: 24.0
+        y: 411.0
+        w: 472.0
+        h: 28.0
+        text: "About"
+      - id: "table"
+        kind: "table"
+        x: 24.0
+        y: 445.0
+        w: 472.0
+        h: 150.0
+        items:
+          - "Name"
+          - "Value"
+  - id: "dialog_explorer_question"
+    title: "Dialog: Open your images and videos with Rusty Photo?"
+    width: 520.0
+    height: 246.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 246.0
+        text: "Open your images and videos with Rusty Photo?"
+        items:
+          - "OK"
+      - id: "question_text"
+        kind: "text"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 40.0
+        text: "Choose how Rusty Photo fits into the file explorer. You can change your mind at any time in Settings › File explorer."
+        variant: "body"
+      - id: "card"
+        kind: "card"
+        x: 24.0
+        y: 110.0
+        w: 472.0
+        h: 68.0
+      - id: "question_later"
+        kind: "button"
+        x: 40.0
+        y: 126.0
+        w: 118.0
+        h: 32.0
+        text: "Ask me later"
+        variant: "quiet"
+  - id: "dialog_ffmpeg"
+    title: "Dialog: Reading videos"
+    width: 520.0
+    height: 276.0
+    notes: "Dialog window (rusty_ui::dialog)."
+    group: "Dialogs"
+    elements:
+      - id: "dialog"
+        kind: "dialog"
+        x: 0.0
+        y: 0.0
+        w: 520.0
+        h: 276.0
+        text: "Reading videos"
+        items:
+          - "OK"
+      - id: "ffmpeg_text"
+        kind: "text"
+        x: 24.0
+        y: 64.0
+        w: 472.0
+        h: 80.0
+        text: "To read this video, Rusty Photo needs the FFmpeg libraries (LGPL, about {size} MB). They are downloaded once from the Rusty Photo page on GitHub, checked (SHA-256 fingerprint) and kept in the program's data folder. No program is installed or launched."
+        variant: "body"
+      - id: "progress"
+        kind: "progress"
+        x: 24.0
+        y: 150.0
+        w: 360.0
+        h: 12.0
+        value: 0.4
+      - id: "ffmpeg_download"
+        kind: "button"
+        x: 24.0
+        y: 172.0
+        w: 140.0
+        h: 32.0
+        text: "Download FFmpeg"
+        variant: "primary"
