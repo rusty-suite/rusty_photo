@@ -14,10 +14,13 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
     let mut check_updates = app.settings.common.check_updates;
     let lang = app.lang.clone();
     let (checking, mut check_now) = (app.checking_update(), false);
-    let model = crate::matting::installed(&app.work_dir, &crate::matting::U2NETP);
+    let work_dir = app.work_dir.clone();
+    let mut device = app.settings.ai_device;
+    let gpu = crate::ai::engine::gpu_status();
     let (mut open_with, mut verb) = (crate::explorer::media_type(&lang).is_registered(), crate::explorer::open_verb(&lang).is_registered());
     let (open_with_before, verb_before) = (open_with, verb);
     let mut make_default = false;
+    let downloads = &mut app.ai;
     ui_kit::dialog(
         ctx,
         "settings",
@@ -35,7 +38,8 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                     check_now = true;
                 }
             });
-            ui.label(Text::Caption.rich(lang.t(if model { "settings.model_installed" } else { "settings.model_missing" })).color(tk::TEXT_MUTED));
+            ui.separator();
+            ai_section(ui, &lang, downloads, &work_dir, &mut device, &gpu);
             ui.separator();
             ui.label(Text::Heading.rich(lang.t("explorer.title")).color(tk::TEXT_PRIMARY));
             ui_kit::setting_row(ui, &lang.t("explorer.open_with"), Some(&lang.t("explorer.open_with_help")), |ui| {
@@ -57,11 +61,16 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                 info_row(ui, &lang.t("settings.version"), &info.version);
                 info_row(ui, &lang.t("settings.license"), LICENSE);
                 info_row(ui, &lang.t("settings.repository"), REPOSITORY);
-                info_row(ui, &lang.t("settings.model"), "U²-Net (Apache-2.0)");
+                let models: Vec<String> = crate::ai::Feature::ALL.iter().filter(|f| **f != crate::ai::Feature::Gpu).flat_map(|f| f.models()).map(|m| format!("{} ({})", m.file.trim_end_matches(".onnx"), m.license)).collect();
+                info_row(ui, &lang.t("settings.model"), &models.join(", "));
             });
         },
         |_| {},
     );
+    if device != app.settings.ai_device {
+        app.settings.ai_device = device;
+        app.save_settings();
+    }
     if check_updates != app.settings.common.check_updates {
         app.settings.common.check_updates = check_updates;
         app.save_settings();
@@ -79,6 +88,33 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
         request_default(app);
     }
     app.show_settings = open;
+}
+
+/// Intelligence artificielle : où calculer, et modèles présents ou à télécharger.
+fn ai_section(ui: &mut egui::Ui, lang: &crate::lang::Lang, downloads: &mut crate::ui::ai_models::Downloads, work_dir: &std::path::Path, device: &mut crate::ai::engine::Device, gpu: &Result<String, String>) {
+    use crate::ai::engine::Device;
+    ui.label(Text::Heading.rich(lang.t("ai.title")).color(tk::TEXT_PRIMARY));
+    ui_kit::setting_row(ui, &lang.t("ai.device"), Some(&lang.t("ai.device_help")), |ui| {
+        let choices = [Device::Auto, Device::Cpu, Device::Gpu];
+        let labels: Vec<String> = ["ai.device_auto", "ai.device_cpu", "ai.device_gpu"].iter().map(|k| lang.t(k)).collect();
+        let mut i = choices.iter().position(|d| d == device).unwrap_or(0);
+        ui_kit::select(ui, "ai_device", &mut i, &labels);
+        *device = choices[i];
+    });
+    let (text, color) = match gpu {
+        Ok(name) => (lang.tf("ai.gpu_ready", &[("name", name)]), tk::SUCCESS),
+        Err(_) => (lang.t("ai.gpu_missing"), tk::TEXT_MUTED),
+    };
+    ui.add(egui::Label::new(Text::Caption.rich(text).color(color)).wrap());
+    for f in crate::ai::Feature::ALL {
+        ui.horizontal(|ui| {
+            ui.label(Text::Label.rich(lang.t(crate::ui::ai_models::feature_key(f))).color(tk::TEXT_SECONDARY));
+            if downloads.installed(work_dir, f) {
+                ui.label(Text::Caption.rich(lang.t("ai.installed")).color(tk::SUCCESS));
+            }
+        });
+        downloads.panel(ui, lang, work_dir, f);
+    }
 }
 
 fn report(app: &mut App, r: Result<(), String>) {

@@ -8,6 +8,21 @@ et le projet respecte le [Versionnage sémantique](https://semver.org/lang/fr/) 
 
 ## [Non publié]
 
+## [0.7.0] - 2026-12-22
+
+### Ajouté
+- Révélateur en studio guidé (quoi révéler, sujet, isoler, résultat) avec un grand lecteur et une section « Avancé ».
+- Sujet : visage détecté et suivi (UltraFace), personne détourée (MODNet), objet désigné par des clics (MobileSAM, clic gauche sujet, clic droit fond), rectangle suivi au dixième de pixel ; retouche au pinceau (ajouter / retirer) reportée sur toutes les images en suivant le sujet ; calque coloré du sujet sur l'original.
+- Isolement : stabilisation du sujet (il reste immobile, seul son mouvement propre est amplifié), retrait du scintillement de la lumière lu hors du sujet, bande verrouillée sur le rythme cardiaque mesuré.
+- Pouls sans contact par la méthode POS (Wang et al. 2017) sur la peau du sujet : battements par minute, qualité du signal (dB), onde, évolution dans le temps ; indice d'oxygène relatif et expérimental (rapport rouge/bleu), clairement présenté comme non médical.
+- Rotation de l'affichage dans tous les lecteurs vidéo, aperçu du révélateur compris.
+- Paramètres « Intelligence artificielle » : calcul sur le processeur, la carte graphique ou automatique ; moteur carte graphique ONNX Runtime (DirectML sous Windows, CUDA sous Linux) téléchargé à la demande ; état et téléchargement de chaque modèle.
+- Modèles téléchargés une fois, avec accord, depuis la copie publiée par le projet (pré-version `models-1`), taille et empreinte SHA-256 vérifiées.
+
+### Modifié
+- Le détourage de l'éditeur passe par le même gestionnaire de modèles (téléchargement commun, licence affichée).
+- La mesure du pouls remplace l'ancienne estimation (canal vert au centre de l'image), trompée par les variations de lumière.
+
 ## [0.6.0] - 2026-12-21
 
 ### Ajouté

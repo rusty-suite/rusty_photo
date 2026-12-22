@@ -29,8 +29,11 @@ pub struct Player {
     pub zoom: rusty_ui::ZoomState,
     /// Vue agrandie à toute la fenêtre.
     pub fullscreen: bool,
-    /// Texture affichée : image, révision du clip, vue d'enquête appliquée.
-    texture: Option<(egui::TextureHandle, usize, u64, Option<crate::forensics::views::View>)>,
+    /// Rotation de l'affichage seulement (quarts de tour horaires) : la vidéo n'est pas
+    /// modifiée (pour la tourner vraiment : éditeur vidéo).
+    pub rotation: u8,
+    /// Texture affichée : image, révision du clip, vue d'enquête appliquée, rotation.
+    texture: Option<(egui::TextureHandle, usize, u64, Option<crate::forensics::views::View>, u8)>,
 }
 
 impl Player {
@@ -41,6 +44,42 @@ impl Player {
             Some((a, b)) => (a.min(last), b.min(last).max(a.min(last))),
             None => (0, last),
         }
+    }
+
+    /// Point de l'écran → pixel de l'image d'origine (`size`), compte tenu de la rotation
+    /// de l'affichage. `rect` : rectangle rendu par `player`.
+    pub fn to_image(&self, rect: egui::Rect, pos: egui::Pos2, size: (u32, u32)) -> egui::Pos2 {
+        let (u, v) = (((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0), ((pos.y - rect.top()) / rect.height()).clamp(0.0, 1.0));
+        // (u, v) relatifs à l'image tournée ; on défait la rotation.
+        let (x, y) = match self.rotation % 4 {
+            1 => (v, 1.0 - u),
+            2 => (1.0 - u, 1.0 - v),
+            3 => (1.0 - v, u),
+            _ => (u, v),
+        };
+        egui::pos2(x * size.0 as f32, y * size.1 as f32)
+    }
+
+    /// Pixel de l'image d'origine → point de l'écran (inverse de `to_image`).
+    pub fn to_screen(&self, rect: egui::Rect, p: egui::Pos2, size: (u32, u32)) -> egui::Pos2 {
+        let (x, y) = (p.x / size.0.max(1) as f32, p.y / size.1.max(1) as f32);
+        let (u, v) = match self.rotation % 4 {
+            1 => (1.0 - y, x),
+            2 => (1.0 - x, 1.0 - y),
+            3 => (y, 1.0 - x),
+            _ => (x, y),
+        };
+        egui::pos2(rect.left() + u * rect.width(), rect.top() + v * rect.height())
+    }
+}
+
+/// Image tournée de `quarters` quarts de tour horaires.
+pub fn rotate_view(img: &image::RgbaImage, quarters: u8) -> image::RgbaImage {
+    match quarters % 4 {
+        1 => image::imageops::rotate90(img),
+        2 => image::imageops::rotate180(img),
+        3 => image::imageops::rotate270(img),
+        _ => img.clone(),
     }
 }
 
@@ -325,34 +364,40 @@ fn advance(ui: &egui::Ui, clip: &Clip, p: &mut Player) {
 
 /// Texture de l'image courante (vue d'enquête appliquée), refaite seulement si besoin.
 fn update_texture(ui: &egui::Ui, id: &str, clip: &Clip, rev: u64, p: &mut Player, view: Option<crate::forensics::views::View>) {
-    let stale = p.texture.as_ref().is_none_or(|(_, f, r, v)| *f != p.frame || *r != rev || *v != view);
+    let stale = p.texture.as_ref().is_none_or(|(_, f, r, v, q)| *f != p.frame || *r != rev || *v != view || *q != p.rotation);
     if !stale {
         return;
     }
     let src = &clip.frames[p.frame].image;
-    let shown;
-    let img: &image::RgbaImage = match view {
+    let filtered;
+    let mut img: &image::RgbaImage = match view {
         Some(v) => {
-            shown = v.apply(src);
-            &shown
+            filtered = v.apply(src);
+            &filtered
         }
         None => src,
     };
+    let rotated;
+    if !p.rotation.is_multiple_of(4) {
+        rotated = rotate_view(img, p.rotation);
+        img = &rotated;
+    }
     let ci = egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw());
     match p.texture.as_mut() {
-        Some((t, f, r, v)) => {
+        Some((t, f, r, v, q)) => {
             t.set(ci, egui::TextureOptions::LINEAR);
             *f = p.frame;
             *r = rev;
             *v = view;
+            *q = p.rotation;
         }
-        None => p.texture = Some((ui.ctx().load_texture(format!("video_{id}"), ci, egui::TextureOptions::LINEAR), p.frame, rev, view)),
+        None => p.texture = Some((ui.ctx().load_texture(format!("video_{id}"), ci, egui::TextureOptions::LINEAR), p.frame, rev, view, p.rotation)),
     }
 }
 
 /// Image zoomable, puis lecture / pause, barre du passage et du curseur, plein écran.
 fn view_and_controls(ui: &mut egui::Ui, clip: &Clip, p: &mut Player, height: f32, backdrop: Backdrop) -> egui::Rect {
-    let Some((tex, _, _, _)) = &p.texture else { return egui::Rect::NOTHING };
+    let Some((tex, ..)) = &p.texture else { return egui::Rect::NOTHING };
     let (tid, size) = (tex.id(), tex.size_vec2());
     let (_, rect) = rusty_ui::zoomable_image(ui, tid, size, height.max(120.0), &mut p.zoom, |painter, r| super::canvas::paint_backdrop(painter, r, backdrop.0, backdrop.1));
     let last = clip.len() - 1;
@@ -364,6 +409,14 @@ fn view_and_controls(ui: &mut egui::Ui, clip: &Clip, p: &mut Player, height: f32
         let fs_icon = if p.fullscreen { ph::CORNERS_IN } else { ph::CORNERS_OUT };
         if ui_kit::icon_button(ui, fs_icon, "").clicked() {
             p.fullscreen = !p.fullscreen;
+        }
+        // Rotation de l'affichage (téléphone tenu de travers…), sans toucher à la vidéo.
+        if ui_kit::icon_button(ui, ph::ARROW_CLOCKWISE, "").clicked() {
+            p.rotation = (p.rotation + 1) % 4;
+            p.zoom = Default::default();
+        }
+        if p.rotation != 0 {
+            ui.label(Text::Caption.rich(format!("{}°", p.rotation as u32 * 90)).color(tk::TEXT_MUTED));
         }
         if p.range.is_some() && ui_kit::icon_button(ui, ph::ARROWS_HORIZONTAL, "").clicked() {
             p.range = None;
@@ -387,6 +440,33 @@ fn view_and_controls(ui: &mut egui::Ui, clip: &Clip, p: &mut Player, height: f32
         p.playing = false;
     }
     rect
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn view_rotation_maps_points_both_ways() {
+        let rect = egui::Rect::from_min_size(egui::pos2(10.0, 20.0), egui::vec2(100.0, 200.0));
+        let size = (200, 100);
+        for q in 0..4 {
+            let p = Player { rotation: q, ..Default::default() };
+            for pt in [egui::pos2(0.0, 0.0), egui::pos2(150.0, 25.0), egui::pos2(200.0, 100.0)] {
+                let back = p.to_image(rect, p.to_screen(rect, pt, size), size);
+                assert!((back - pt).length() < 1e-3, "{q} : {pt:?} → {back:?}");
+            }
+        }
+        // Quart de tour horaire : le coin haut gauche de l'image passe en haut à droite.
+        let p = Player { rotation: 1, ..Default::default() };
+        assert_eq!(p.to_screen(rect, egui::pos2(0.0, 0.0), size), egui::pos2(110.0, 20.0));
+        // Et l'image tournée a bien ce pixel à cet endroit.
+        let mut img = image::RgbaImage::new(4, 2);
+        img.put_pixel(0, 0, image::Rgba([255, 0, 0, 255]));
+        let r = rotate_view(&img, 1);
+        assert_eq!(r.dimensions(), (2, 4));
+        assert_eq!(r.get_pixel(1, 0)[0], 255);
+    }
 }
 
 /// Ce qu'on exporte depuis une page vidéo.
